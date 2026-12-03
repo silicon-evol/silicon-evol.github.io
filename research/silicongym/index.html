@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SiliconGym: A Versatile Reinforcement Learning Environment for Agentic EDA. Paper, figures, code, and citation.">
+  <link rel="canonical" href="https://silicon-evol.github.io/research/silicongym/">
+  <link rel="stylesheet" href="../site.css">
+  <title>SiliconGym: A Versatile Reinforcement Learning Environment for Agentic EDA | Silicon-Evol</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="../"><span class="chip-mark" aria-hidden="true"></span>Silicon-Evol</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="../#research">Research</a>
+        <a href="../#news">News</a>
+        <a href="https://github.com/silicon-evol">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="shell paper" tabindex="-1">
+    <article>
+      <header class="paper-header">
+        <p class="venue">arXiv · 2026</p>
+        <h1>SiliconGym: A Versatile Reinforcement Learning Environment for Agentic EDA</h1>
+        <p class="authors"><span>Hejia Zhang<sup>1,*</sup></span>, <span>Sheng Lu<sup>2,*</sup></span>, <span>Yitong Ma<sup>1</sup></span>, <span>Zhongming Yu<sup>1</sup></span>, <span>Zhijing Wu<sup>1</sup></span>, <span>Wentao Ni<sup>1</sup></span>, <span>Chia-Tung Ho<sup>3</sup></span>, <span>Jishen Zhao<sup>1</sup></span></p>
+        <p class="affiliations"><sup>1</sup> University of California San Diego · <sup>2</sup> Georgia Institute of Technology · <sup>3</sup> NVIDIA</p>
+        <p class="equal-credit">* Equal contribution</p>
+        <ul class="resource-links hero-links" aria-label="Paper resources">
+          <li><a class="primary-link" href="silicongym.pdf">Paper (PDF)</a></li>
+          <li><a href="https://arxiv.org/abs/2611.25658">arXiv</a></li>
+          <li><a href="https://github.com/silicon-evol/SiliconGym">Code</a></li>
+          <li><a href="https://huggingface.co/datasets/silicon-evol/SiliconGym-Data">Dataset</a></li>
+          <li><a href="#citation">BibTeX</a></li>
+        </ul>
+      </header>
+
+      <figure class="paper-figure">
+        <a href="architecture.pdf" aria-label="Open the SiliconGym architecture figure as a PDF">
+          <img src="architecture.png" width="2000" height="1049" alt="Agents edit versioned workspaces. SiliconGym validates submissions, runs EDA tools, and returns scores and feedback.">
+        </a>
+        <figcaption>SiliconGym preserves design state between tool calls. Each task specifies which checks a submission must pass before the environment assigns a reward. <a href="architecture.pdf">Full-size figure (PDF)</a></figcaption>
+      </figure>
+
+      <section class="paper-section">
+        <h2>Abstract</h2>
+        <p>Reinforcement learning (RL) with electronic design automation (EDA) feedback is advancing large language models for hardware design and verification. Extending these gains to hardware-engineering agents requires environments that span tasks, preserve state across tool calls, and support large hierarchies alongside parallel rollouts. We present SiliconGym, the first versatile, cross-task and cross-toolchain RL environment for hardware design and verification. By decoupling versioned workspaces, budgeted execution, and acceptance-gated scoring, SiliconGym scales from module-level RTL, testbench, and PPA tasks to multi-round repository repair and full-hierarchy SoC flows. Streaming dispatch overlaps tool checks with generation, finishing a 256-answer RL batch 21.9% faster than native ChipSeek. Using interchangeable open-source and commercial backends, we show that open-source-trained functional correctness transfers cleanly to commercial simulation, while paired netlist evaluation reveals when open-source PPA gains survive commercial synthesis.</p>
+      </section>
+
+      <section class="paper-section">
+        <h2>Evaluation</h2>
+        <figure class="paper-figure">
+        <a href="timing.pdf" aria-label="Open the SiliconGym timing figure as a PDF">
+          <img src="timing.png" width="1000" height="574" alt="The ChipSeek batch took 90.0 seconds with streaming dispatch and 115.3 seconds with native execution.">
+        </a>
+        <figcaption>For a batch of 256 answers, SiliconGym starts evaluating completed answers while the model generates the rest. The batch finished in 90.0 seconds, a 21.9% reduction from native ChipSeek. <a href="timing.pdf">Full-size figure (PDF)</a></figcaption>
+      </figure>
+      </section>
+
+      <section id="citation" class="paper-section">
+        <h2>BibTeX</h2>
+        <pre><code>@misc{silicongym2026,
+  title = {{SiliconGym: A Versatile Reinforcement Learning Environment for Agentic EDA}},
+  author = {Hejia Zhang and Sheng Lu and Yitong Ma and Zhongming Yu and Zhijing Wu and Wentao Ni and Chia-Tung Ho and Jishen Zhao},
+  year = {2026},
+  eprint = {2611.25658},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.AI},
+  url = {https://arxiv.org/abs/2611.25658}
+}</code></pre>
+      </section>
+    </article>
+  </main>
+</body>
+</html>

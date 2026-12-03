@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="CHORUS: Coverage-Guided Agentic RL and Policy Consolidation for Testbench Stimulus Generation. Paper, figures, code, and citation.">
+  <link rel="canonical" href="https://silicon-evol.github.io/research/chorus/">
+  <link rel="stylesheet" href="../site.css">
+  <title>CHORUS: Coverage-Guided Agentic RL and Policy Consolidation for Testbench Stimulus Generation | Silicon-Evol</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="../"><span class="chip-mark" aria-hidden="true"></span>Silicon-Evol</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="../#research">Research</a>
+        <a href="../#news">News</a>
+        <a href="https://github.com/silicon-evol">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="shell paper" tabindex="-1">
+    <article>
+      <header class="paper-header">
+        <p class="venue">arXiv · 2026</p>
+        <h1>CHORUS: Coverage-Guided Agentic RL and Policy Consolidation for Testbench Stimulus Generation</h1>
+        <p class="authors"><span>Hejia Zhang<sup>1,*</sup></span>, <span>Sheng Lu<sup>2,*</sup></span>, <span>Zhijing Wu<sup>1</sup></span>, <span>Yitong Ma<sup>1</sup></span>, <span>Zhongming Yu<sup>1</sup></span>, <span>Wentao Ni<sup>1</sup></span>, <span>Chia-Tung Ho<sup>3</sup></span>, <span>Jishen Zhao<sup>1</sup></span></p>
+        <p class="affiliations"><sup>1</sup> University of California San Diego · <sup>2</sup> Georgia Institute of Technology · <sup>3</sup> NVIDIA</p>
+        <p class="equal-credit">* Equal contribution</p>
+        <ul class="resource-links hero-links" aria-label="Paper resources">
+          <li><a class="primary-link" href="chorus.pdf">Paper (PDF)</a></li>
+          <li><a href="https://arxiv.org/abs/2608.10090">arXiv</a></li>
+          <li><a href="https://github.com/silicon-evol/CHORUS">Code</a></li>
+          <li><a href="https://huggingface.co/silicon-evol/CHORUS-OPD">Model</a></li>
+          <li><a href="#citation">BibTeX</a></li>
+        </ul>
+      </header>
+
+      <figure class="paper-figure">
+        <a href="pipeline.pdf" aria-label="Open the CHORUS pipeline figure as a PDF">
+          <img src="pipeline.png" width="2000" height="1000" alt="Three checkpoints learn to repair weak testbenches using coverage feedback. Weight averaging or teacher-guided distillation produces a single 4B model.">
+        </a>
+        <figcaption>CHORUS trains each specialist to draft testbenches and repair its lowest-coverage draft. During distillation, a teacher guides the student on a design when its candidate earns a higher simulator reward. <a href="pipeline.pdf">Full-size figure (PDF)</a></figcaption>
+      </figure>
+
+      <section class="paper-section">
+        <h2>Abstract</h2>
+        <p>Testbenches written by large language models can compile and run while leaving entire datapaths idle. We present CHORUS, the first framework to combine coverage-guided agentic reinforcement learning (RL) with policy consolidation for testbench stimulus generation. We train LLM4Cov&#x27;s final supervised checkpoint to draft testbenches and repair its lowest-scoring draft using simulator feedback, raising CVDP-ECov agentic Pass@1 from 69.2% to 85.5%. Applying the same training to three checkpoints yields similar overall pass rates, yet the policies succeed on different designs. Averaging their weights combines these strengths in a single dense 4B model that reaches 86.7% agentic Pass@1. When simulator rewards select the teacher for each training prompt, the distilled 4B model reaches 88.0%, 13.5 percentage points above DeepSeek-R1 (671B).</p>
+      </section>
+
+      <section class="paper-section">
+        <h2>Evaluation</h2>
+        <figure class="paper-figure">
+        <a href="pass-rate.pdf" aria-label="Open the CHORUS pass-rate figure as a PDF">
+          <img src="pass-rate.png" width="1000" height="744" alt="CHORUS at 4B parameters reaches 88.0% agentic Pass@1 on CVDP-ECov. DeepSeek-R1 at 671B reaches 74.5%.">
+        </a>
+        <figcaption>On CVDP-ECov, the distilled 4B model reaches 88.0% agentic Pass@1 with simulator-guided revisions. DeepSeek-R1 (671B) reaches 74.5% under the same evaluation. <a href="pass-rate.pdf">Full-size figure (PDF)</a></figcaption>
+      </figure>
+      </section>
+
+      <section id="citation" class="paper-section">
+        <h2>BibTeX</h2>
+        <pre><code>@misc{chorus2026,
+  title = {{CHORUS: Coverage-Guided Agentic RL and Policy Consolidation for Testbench Stimulus Generation}},
+  author = {Hejia Zhang and Sheng Lu and Zhijing Wu and Yitong Ma and Zhongming Yu and Wentao Ni and Chia-Tung Ho and Jishen Zhao},
+  year = {2026},
+  eprint = {2608.10090},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.AI},
+  url = {https://arxiv.org/abs/2608.10090}
+}</code></pre>
+      </section>
+    </article>
+  </main>
+</body>
+</html>
