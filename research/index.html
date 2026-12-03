@@ -3,120 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Silicon-Evol advances execution-grounded learning, reinforcement learning, and autonomous LLM agents for electronic design automation.">
-  <link rel="canonical" href="https://silicon-evol.github.io/research/">
-  <link rel="stylesheet" href="site.css">
-  <title>Silicon-Evol | Toward Self-Evolving AI for Chip Design</title>
+  <script>
+    const home = new URL('../', window.location.href);
+    home.search = window.location.search;
+    home.hash = window.location.hash;
+    window.location.replace(home.href);
+  </script>
+  <meta http-equiv="refresh" content="0; url=../">
+  <link rel="canonical" href="https://silicon-evol.github.io/">
+  <title>Silicon-Evol</title>
 </head>
-<body id="top">
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="shell header-inner">
-      <a class="wordmark" href="#top"><span class="chip-mark" aria-hidden="true"></span>Silicon-Evol</a>
-      <nav class="site-nav" aria-label="Main navigation">
-        <a href="#research">Research</a>
-        <a href="#news">News</a>
-        <a href="https://github.com/silicon-evol">GitHub</a>
-      </nav>
-    </div>
-  </header>
-
-  <main id="main" class="shell" tabindex="-1">
-    <section class="hero" aria-labelledby="mission">
-      <div class="hero-content">
-        <h1 id="mission">Toward Self-Evolving AI for <span>Chip Design</span></h1>
-        <p>Silicon-Evol is a research initiative advancing execution-grounded learning, reinforcement learning, and autonomous LLM agents for electronic design automation (EDA).</p>
-        <p>Our research spans hardware design, verification, and optimization, enabling AI agents to improve through feedback from real-world EDA tools.</p>
-        <ul class="resource-links hero-links" aria-label="Organization profiles">
-          <li><a class="primary-link" href="https://github.com/silicon-evol">GitHub</a></li>
-          <li><a href="https://huggingface.co/silicon-evol">Hugging Face</a></li>
-        </ul>
-      </div>
-
-      <figure class="featured-figure">
-        <a href="silicongym/overview.pdf" aria-label="Open the SiliconGym overview figure as a PDF">
-          <img src="silicongym/overview.png" width="1000" height="1181" alt="RTL generation, testbenches, and PPA tuning share workspace state, resource limits, and EDA tools in SiliconGym.">
-        </a>
-        <figcaption><a href="silicongym/">SiliconGym</a> brings three hardware engineering tasks into one reinforcement learning environment.</figcaption>
-      </figure>
-    </section>
-
-    <section id="research" class="content-section" aria-labelledby="research-heading">
-      <h2 id="research-heading">Research</h2>
-      <div class="project-grid">
-        <article class="project" aria-labelledby="silicongym">
-          <a class="project-preview" href="silicongym/" aria-label="View the SiliconGym project page">
-            <img src="silicongym/architecture.png" width="2000" height="1049" alt="SiliconGym architecture for evaluating hardware designs with EDA tools" loading="lazy">
-          </a>
-          <p class="venue">arXiv · 2026</p>
-          <h3 id="silicongym"><a href="silicongym/">SiliconGym</a></h3>
-          <p>A reinforcement learning environment for hardware design and verification, from module-level tasks to full-system flows across open-source and commercial EDA tools.</p>
-          <ul class="resource-links" aria-label="SiliconGym resources">
-            <li><a href="silicongym/" aria-label="SiliconGym project page">Project page</a></li>
-            <li><a href="silicongym/silicongym.pdf" aria-label="SiliconGym paper PDF">PDF</a></li>
-            <li><a href="https://arxiv.org/abs/2611.25658" aria-label="SiliconGym paper on arXiv">arXiv</a></li>
-            <li><a href="https://github.com/silicon-evol/SiliconGym" aria-label="SiliconGym code on GitHub">Code</a></li>
-            <li><a href="https://huggingface.co/datasets/silicon-evol/SiliconGym-Data" aria-label="SiliconGym dataset on Hugging Face">Dataset</a></li>
-          </ul>
-        </article>
-
-        <article class="project" aria-labelledby="chorus">
-          <a class="project-preview" href="chorus/" aria-label="View the CHORUS project page">
-            <img src="chorus/pipeline.png" width="2000" height="1000" alt="CHORUS pipeline for training and consolidating testbench generation policies" loading="lazy">
-          </a>
-          <p class="venue">arXiv · 2026</p>
-          <h3 id="chorus"><a href="chorus/">CHORUS</a></h3>
-          <p>Coverage-guided reinforcement learning for testbench stimulus generation. CHORUS uses simulator feedback to train agents to revise testbenches and combines policies that succeed on different designs.</p>
-          <ul class="resource-links" aria-label="CHORUS resources">
-            <li><a href="chorus/" aria-label="CHORUS project page">Project page</a></li>
-            <li><a href="chorus/chorus.pdf" aria-label="CHORUS paper PDF">PDF</a></li>
-            <li><a href="https://arxiv.org/abs/2608.10090" aria-label="CHORUS paper on arXiv">arXiv</a></li>
-            <li><a href="https://github.com/silicon-evol/CHORUS" aria-label="CHORUS code on GitHub">Code</a></li>
-            <li><a href="https://huggingface.co/silicon-evol/CHORUS-OPD" aria-label="CHORUS model on Hugging Face">Model</a></li>
-          </ul>
-        </article>
-
-        <article class="project" aria-labelledby="llm4cov">
-          <a class="project-preview" href="https://hejiaz2023.github.io/llm4cov_oss/" aria-label="View the LLM4Cov project page">
-            <img src="llm4cov/overview.png" width="1000" height="378" alt="Three stages of execution-aware training in LLM4Cov" loading="lazy">
-          </a>
-          <p class="venue">ICML 2026</p>
-          <h3 id="llm4cov"><a href="https://hejiaz2023.github.io/llm4cov_oss/">LLM4Cov</a></h3>
-          <p>An offline learning framework that uses execution-validated data to train agents to generate high-coverage testbenches when simulation feedback is costly.</p>
-          <ul class="resource-links" aria-label="LLM4Cov resources">
-            <li><a href="llm4cov/llm4cov.pdf" aria-label="LLM4Cov paper PDF">PDF</a></li>
-            <li><a href="https://arxiv.org/abs/2602.16953" aria-label="LLM4Cov paper on arXiv">arXiv</a></li>
-            <li><a href="https://hejiaz2023.github.io/llm4cov_oss/" aria-label="LLM4Cov project page">Project page</a></li>
-            <li><a href="https://github.com/HejiaZ2023/llm4cov_oss" aria-label="LLM4Cov code on GitHub">Code</a></li>
-            <li><a href="https://huggingface.co/collections/hez2024/llm4cov" aria-label="LLM4Cov collection on Hugging Face">Hugging Face</a></li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
-    <section id="news" class="content-section news" aria-labelledby="news-heading">
-      <h2 id="news-heading">News</h2>
-      <ul class="news-list">
-        <li>
-          <h3><a href="https://iclad.ai/lad26-fellows">Hejia Zhang named a LAD’26 Fellow</a></h3>
-          <p>The fellowship recognizes the project now known as SiliconGym, originally named HardwareRL.</p>
-        </li>
-        <li>
-          <h3><a href="https://proceedings.mlr.press/v306/zhang26hz.html">LLM4Cov accepted at ICML 2026</a></h3>
-          <p>The paper appears in the Proceedings of the 43rd International Conference on Machine Learning.</p>
-        </li>
-        <li>
-          <h3><a href="https://ai4eda-workshop.github.io/2026/accepted_papers.html">LLM4Cov selected for a poster at Agent4Chip 2026</a></h3>
-        </li>
-      </ul>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="shell footer-inner">
-      <a class="wordmark" href="#top"><span class="chip-mark" aria-hidden="true"></span>Silicon-Evol</a>
-      <a href="#top">Back to top</a>
-    </div>
-  </footer>
+<body>
+  <p>Continue to <a href="../">Silicon-Evol</a>.</p>
 </body>
 </html>
