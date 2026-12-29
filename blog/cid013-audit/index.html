@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A blind audit of all 71 CVDP cid013 tasks with Lean proofs, iverilog and Verilator: what we found in the tasks, which mutants should count, and how the grades change.">
+  <link rel="canonical" href="https://silicon-evol.github.io/blog/cid013-audit/">
+  <link rel="stylesheet" href="../../research/site.css">
+  <style>
+    .blog .paper-section > * + * { margin-top: 1rem; }
+    .blog .paper-section ul, .blog .paper-section ol { padding-left: 1.4rem; }
+    .blog .paper-section li + li { margin-top: 0.35rem; }
+    .blog .paper-section li > ul { margin-top: 0.35rem; }
+    .blog .paper-section code { font: 0.92em var(--mono); }
+    .blog .paper-section pre code { font-size: inherit; }
+    .blog .paper-section td code { overflow-wrap: anywhere; }
+    .blog img { max-width: 100%; height: auto; }
+    .blog .paper-section table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+    .blog .paper-section th, .blog .paper-section td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+  </style>
+  <title>We checked all 71 testbench tasks in CVDP. 60 needed a fix | Silicon-Evol</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="../../"><span class="chip-mark" aria-hidden="true"></span>Silicon-Evol</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="../../#research">Research</a>
+        <a href="../../#news">News</a>
+        <a href="https://github.com/silicon-evol">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="shell paper blog" tabindex="-1">
+    <article>
+      <header class="paper-header">
+        <p class="venue">Blog · December 2026</p>
+        <h1>We checked all 71 testbench tasks in CVDP. 60 needed a fix</h1>
+        <p class="authors">Silicon-Evol</p>
+      </header>
+
+      <section class="paper-section">
+<p>Benchmarks decide which models we call good at hardware design, yet we rarely check whether the benchmarks themselves are right. We checked one part of NVIDIA's <a href="https://github.com/NVlabs/cvdp_benchmark">CVDP</a>: the 71 tasks in a category called cid013. In each of them, a model reads the description of a chip design and writes a testbench, the code that checks whether the design works.</p>
+<p>We found that 60 of the 71 tasks needed a fix, and in about half of the 71 the official design itself had to change. In one of them, the official design for a small cipher adds three numbers in a register that is one bit too narrow, so it sometimes outputs the wrong letter. A testbench that does the arithmetic correctly reports this error, and is marked as failed for it. Most of the other problems are smaller, such as two sentences that contradict each other or a detail that the prompt never states, but they can have the same effect: the model loses points for a mistake in the task.</p>
+<p>Fixing the tasks changes the scores a lot. GPT-6.3-Astra, which had no part in the audit, goes from 42 passes on the original tasks to 64 on the fixed ones. Even then, a pass does not mean that the testbench is thorough: almost a third of the new passing answers miss at least one extra bug that we planted in the design, although the prompt rules it out. Clearer prompts cannot solve this, so what cid013 needs next is more planted bugs.</p>
+<p>CVDP is not the only benchmark with such problems. Similar errors have been found in <a href="https://ai.stanford.edu/blog/fantastic-bugs">GSM8K</a>, <a href="https://www.futurehouse.org/research-announcements/hle-exam">Humanity's Last Exam</a> and <a href="https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/">SWE-bench Verified</a>, and also in <a href="https://chipagents.ai/research/open-rtl-benchmarks">five open RTL benchmarks</a>, including other parts of CVDP. Hardware tasks are especially exposed to them, because the prompt, the design and the tests must agree down to the clock cycle.</p>
+      </section>
+      <section id="how-a-cid013-task-is-graded" class="paper-section">
+        <h2>How a cid013 task is graded</h2>
+<p>Each testbench is graded in two steps. It first runs on the official design, which is assumed to be correct, so it must not report any error there. It then runs on copies of that design that each carry one planted bug. These copies are called <strong>mutants</strong>, and the testbench passes only if it reports an error on every one of them.</p>
+<p>This means that a good testbench can fail for three reasons that have nothing to do with the model: the design may contradict the prompt, as in the cipher; the prompt may leave out a fact that the checks depend on; or a mutant may change something that the prompt never mentions. We look for all three in CVDP 1.1.0, using Lean proofs and two open-source simulators, iverilog and Verilator.</p>
+      </section>
+      <section id="most-problems-are-in-the-prompt-and-most-are-small" class="paper-section">
+        <h2>Most problems are in the prompt, and most are small</h2>
+<figure class="paper-figure">
+  <img src="issues.png" alt="Bars by kind of problem, found by the comparison plus found only in the proof step: design wrong 55 + 5, fact left out 45 + 9, prompt and design disagree 34, prompt contradicts itself 25, given testbench wrong 6, ports or names differ 5, other prompt errors 0 + 23; in all 170 + 37.">
+  <figcaption>Figure 1. The 207 problems in 71 tasks, by kind</figcaption>
+</figure>
+
+<p>Here is one example of each main kind:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Task</th>
+<th>What we found</th>
+<th>What happens to a correct testbench</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The design is wrong</td>
+<td><code>caesar_cipher_0036</code></td>
+<td>Decrypting adds 26 before taking the remainder, but keys go up to 31. With key 27, A decrypts to V instead of Z</td>
+<td>It expects Z and reports an error on the official design</td>
+</tr>
+<tr>
+<td>The prompt leaves out a fact</td>
+<td><code>hill_cipher_0017</code></td>
+<td>Which 5-bit field of the input holds which letter is never said</td>
+<td>It has to guess, and fails if it guesses differently from the design</td>
+</tr>
+<tr>
+<td>Prompt and design disagree</td>
+<td><code>lfsr_0069</code></td>
+<td>The prompt says the reset is active-low; the design resets when the signal is 1</td>
+<td>It follows the prompt and fails</td>
+</tr>
+<tr>
+<td>The prompt contradicts itself</td>
+<td><code>morse_code_0024</code></td>
+<td>The table writes a dot as 0 and a dash as 1, but the row for E, a single dot, gives 1</td>
+<td>Whichever row it trusts, it can fail</td>
+</tr>
+<tr>
+<td>The two simulators disagree</td>
+<td><code>Serial_Line_Converter_0021</code></td>
+<td>The design compares an input with <code>1'bz</code>, which Verilator does not compile</td>
+<td>Nothing compiles in Verilator</td>
+</tr>
+</tbody>
+</table>
+<p>Every specification leaves something out, so a missing detail is easy to forgive. A wrong design or a prompt that contradicts itself is worse, because even a better model cannot work around it. Figure 2 shows the original text for one of each: in the cipher, the sum can reach 75 while 6 bits hold at most 63, and in <code>bcd_adder_0008</code>, two sentences give different rules for the same carry-out. <a href="#appendix-a-more-examples-of-task-errors-and-prompt-fixes">Appendix A</a> has more examples.</p>
+<figure class="paper-figure">
+  <img src="two-examples.png" alt="Hill cipher: three values from 0 to 25 add up to at most 75, but the design keeps the sum in 6 bits; for a sum of 75 the right letter is 23 and the design outputs 11. bcd_adder_0008: one sentence sets cout from 10 on, another only above the 4-bit limit.">
+  <figcaption>Figure 2. A wrong design (Hill cipher) and a prompt that contradicts itself (bcd_adder_0008)</figcaption>
+</figure>
+
+<p>Missing facts were also the hardest to judge, because many of them do not matter. If no requested check depends on a missing fact, the design may do anything there, which engineers call a don't care, and we left the prompt alone. Some of these calls turned out to be wrong, as the remaining failures show below.</p>
+<h3>What a fixed prompt looks like</h3>
+<p>When the audit changes a prompt, it corrects only the sentences that need it, adds what is missing, and leaves the rest alone. It changed 51 prompts this way, 25 of them in at most 3 lines and 13 in 8 lines or more. Figure 3 shows one of the longer edits:</p>
+<figure class="paper-figure">
+  <img src="prompt-example.png" alt="Three sentences of the lfsr_0069 prompt with the original on the left and the fixed text on the right: the reset polarity, the value in an example, and the shift formula, each with the reason for the change.">
+  <figcaption>Figure 3. Three sentences of the lfsr_0069 prompt, before and after the audit</figcaption>
+</figure>
+
+<p>The new sentences are precise, but some of them read more like code than like a specification that a person would write. We accept that, because an awkward sentence is still better than an ambiguous one. Appendix A shows shorter edits, both good and awkward.</p>
+      </section>
+      <section id="eight-mutants-should-not-count" class="paper-section">
+        <h2>Eight mutants should not count</h2>
+<p>Nobody could pass <code>coffee_machines_0003</code>, a task about a coffee machine, because one of its mutants is not really a bug. It reads a 2-bit register as if it had 3 bits, yet it behaves exactly like the correct design, so no testbench can tell the two apart. Four of the old answers catch every other mutant in this task and still fail. A second task is impossible for the same reason, but only in Verilator.</p>
+<p>To find such cases, we asked the same question about each of the 343 official mutants: does the bug break something that the prompt states, in a situation that the prompt asks to test? The answer is yes for 335 of them, and it should be yes for every planted bug in a benchmark, because missing a bug is not a mistake if the prompt gives no reason to catch it. Besides the one in the coffee machine, seven mutants fall short, and <a href="#appendix-b-which-mutants-do-not-count-and-why">Appendix B</a> lists them.</p>
+<figure class="paper-figure">
+  <img src="mutants.png" alt="Of 343 official mutants 335 count; of the 791 extra mutants we had written earlier 715 count, 47 show only on inputs nobody asks for, 28 change only what the prompt leaves open, 1 never differs.">
+  <figcaption>Figure 4. Which mutants count: the official ones and our earlier extras</figcaption>
+</figure>
+
+<p>Figure 4 also includes extra mutants that we had written earlier. We keep the ones that meet the same bar and use them to test how much a pass really covers.</p>
+      </section>
+      <section id="fixing-the-tasks-changes-grades-in-both-directions" class="paper-section">
+        <h2>Fixing the tasks changes grades in both directions</h2>
+<p>Now that the tasks have changed, the old grades may no longer hold. To find out, we regraded 1,846 answers that 9 models had written for the original prompts. Every answer in this post was written in a single pass, without an agent loop, a simulator or a second try, and the numbers are from Verilator unless we say otherwise. Figure 5 shows where these models stood before the audit, together with DeepSeek-V4.1-Flash and Kimi K3.1 Pro, which joined later:</p>
+<figure class="paper-figure">
+  <img src="scores-orig.png" alt="Results on the original tasks, answers to the original prompts, 11 models, Verilator. Pass rates: Opus 5.5 73.2%, GPT-6.3-Astra 59.2%, Kimi K3.1 Pro 50.7%, DeepSeek-V4.1-Flash 49.3%, Muse-Glimmer-1.5-30B 47.9%, CheckmateRTL-27B 35.9%, Qwen4-35B-A3B 35.6%, CheckmateRTL-9B 30.3%, Qwen3.8-27B 22.5%, Qwen3.6-27B 26.1%, Qwen3.5-9B 1.4%. For the first eight the most common failure is an error on the official design; for the last three it is code that does not compile.">
+  <figcaption>Figure 5. Before the audit: results on the original tasks, per model (Verilator)</figcaption>
+</figure>
+
+<p>The eight models at the top fail most often by reporting an error on the official design, which is where a wrong design or an unclear prompt would show up. For the three at the bottom, the most common failure is code that does not compile.</p>
+<p>We then graded the 1,846 answers of the first nine models on the fixed tasks:</p>
+<figure class="paper-figure">
+  <img src="sankey.png" alt="1,846 old answers of 9 models, original result to result on the fixed tasks. Of 592 that passed, 407 still pass, 170 pass but miss a mutant we added, 15 report an error on the fixed design. Of 484 that reported an error on the official design, 45 now pass, 19 of them missing a mutant we added. Of 117 that missed a mutant, 18 now pass, 1 of them missing a mutant we added. Of 593 that did not compile, 580 still do not. 58 are not finished and 2 use a banned construct.">
+  <figcaption>Figure 6. What each old answer got on the original task, and what it gets on the fixed one (Verilator)</figcaption>
+</figure>
+
+<p>On the fixed tasks, 63 answers that had been failed unfairly now pass, and 45 of them had reported an error on a design that turned out to need a fix. More grades move in the other direction, however: of the 592 answers that had passed, 170 miss at least one of our extra mutants. Each of these mutants breaks a stated requirement, but the official ones never tested for it. We see this as the more serious problem, because an unfair failure will eventually make someone look into the task, while nobody looks into a pass.</p>
+<p>The old answers are not a fair test of the fixed prompts, though, because they were written for the original ones. In <code>morse_code_0024</code>, for example, 15 answers now fail because they follow the old text. We therefore asked the models to answer the fixed prompts as well.</p>
+      </section>
+      <section id="with-fixed-prompts-six-of-nine-models-improve" class="paper-section">
+        <h2>With fixed prompts, six of nine models improve</h2>
+<p>All 9 models answered the 71 fixed prompts with the same effort and sampling settings as before. DeepSeek and Kimi answered them too, but we did not grade their old answers on the fixed tasks, so Figure 7 shows only their new ones. They gain as well: from the original tasks to the fixed ones, DeepSeek goes from 35 passes to 58 and Kimi from 36 to 53.</p>
+<figure class="paper-figure">
+  <img src="scores-vl.png" alt="Results on the fixed tasks: old and new answers of 9 models, new answers only for 2 more. Pass rates, old to new: Opus 5.5 77.5% to 98.6%; GPT-6.3-Astra 66.2% to 90.1%; Muse-Glimmer-1.5-30B 54.9% to 71.5%; CheckmateRTL-27B 39.1% to 53.5%; Qwen4-35B-A3B 38.7% to 49.6%; CheckmateRTL-9B 30.6% to 36.3%; Qwen3.8-27B 23.9% to 31.0%; Qwen3.6-27B 25.4% to 23.9%; Qwen3.5-9B 1.4% to 2.1%. New answers only: DeepSeek-V4.1-Flash 81.7%; Kimi K3.1 Pro 74.6%.">
+  <figcaption>Figure 7. Old and new answers on the fixed tasks, per model (Verilator)</figcaption>
+</figure>
+
+<p>Most of the gain comes from the clearer prompts: averaged over the 9 models, the pass rate rises by 14 points on the 51 tasks whose prompt changed, but only by 2 points on the 20 whose prompt stayed the same. False alarms, which are errors reported on a correct design, fall from 25% of all answers to 17%, and every task now has at least one passing answer in both simulators, including the two that were impossible before.</p>
+<p>Three Qwen models hardly move, because more than half of their new answers do not compile or never finish, and a clearer prompt cannot repair that. For these models, cid013 mostly measures whether they can write working SystemVerilog, and says little about whether they can verify a design. Faulty tasks hold back the strong models, while the weak ones hold themselves back.</p>
+<p>What the clearer prompts do not improve is how thorough the passing answers are. Of the 795 new answers that pass, 250, or 31%, still miss at least one of our extra mutants, because the official mutants do not test for those bugs. This is why more mutants are the next thing we would add to cid013.</p>
+<h3>Many early compile errors came from the simulator</h3>
+<p>CVDP officially grades cid013 with Xcelium, a commercial simulator. When we first graded with it, more than half of GPT-6.3-Astra's testbenches did not compile, mostly because of one rule: if a testbench sets a <code>timescale</code> and the design does not, Xcelium stops with an error, while iverilog and Verilator accept it.</p>
+<figure class="paper-figure">
+  <img src="compile-sims.png" alt="Answers that do not compile, out of 568 on the original tasks, in Xcelium, Verilator and iverilog. Opus 5.5 (71 answers): 14, 3, 11. GPT-6.3-Astra (71): 39, 4, 3. Qwen4-35B-A3B (284): 132, 67, 111. Qwen3.8-27B (142): 60, 52, 49. Of the Xcelium failures, 12, 37, 54 and 12 come only from the timescale mix.">
+  <figcaption>Figure 8. Answers that do not compile in Xcelium, Verilator and iverilog</figcaption>
+</figure>
+
+<p>This rule explains nearly all of the Xcelium compile failures of Opus and Astra, but less than half of those of the two Qwen models, whose code mostly has errors of its own. All other numbers in this post come from iverilog and Verilator, so they are not affected.</p>
+      </section>
+      <section id="one-in-six-remaining-false-alarms-still-traces-back-to-a-prompt" class="paper-section">
+        <h2>One in six remaining false alarms still traces back to a prompt</h2>
+<p>Although the audit had already fixed the prompts, some of the remaining failures still come from them. To find out how many, we looked at every new answer from all 11 models that reports an error on the fixed design, 316 in all, and traced each one to its cause (Figure 9).</p>
+<figure class="paper-figure">
+  <img src="fail-causes.png" alt="For each of 10 models, its new answers that report an error on the fixed design in Verilator, 316 in all: 248 are the model&#x27;s own mistake, 28 a prompt that leaves the point open, 25 shared blame, 11 a simulator limit, 4 not shown to be the prompt.">
+  <figcaption>Figure 9. New answers that report an error on the fixed design, per model (Verilator)</figcaption>
+</figure>
+
+<p>Most of them, 248, are the model's own mistake. In <code>events_to_apb_0023</code>, for example, the prompt says to give up on a transfer after 15 cycles without an answer, yet both DeepSeek and Kimi expect this one cycle early.</p>
+<p>Another 53, spread over 14 tasks, trace back to the prompt. In <code>concatenate_0004</code>, for example, the prompt does not say what the outputs show while the status reads PROCESS, so 7 answers expect the result to be there already, while the design still shows 0. In 28 of the 53, the model's reading is a reasonable one. In the other 25 we split the blame, because another sentence in the prompt settles the point or at least hints at it.</p>
+<h3>Why did the audit miss these?</h3>
+<p>The audit asked too weak a question. When it noticed a gap in a prompt, it asked whether a correct testbench could still be written, and if the answer was yes, it treated the gap as a don't care and left it open. That is how some of the gaps in these 14 tasks got through. It should also have asked whether a reasonable testbench could fail, because a careful reader can avoid checking what the prompt leaves open, while a model that fills the gap with a sensible guess fails for it.</p>
+<h3>Why not fix them and test again?</h3>
+<p>The main reason is that we found these gaps by reading the models' failed answers. If we repaired exactly the sentences that these 11 models tripped over and then tested the same models again, their scores would rise partly because the prompts had been fitted to them. After a few rounds, the benchmark would measure our repairs more than the models. We would rather publish known gaps than scores that we had tuned.</p>
+<p>A prompt can also be fixed too far. If every gap is closed, the prompt becomes the design written out in words, and the model no longer has to work out what to check. Real specifications always leave something open, and knowing what not to check is part of verification. In the 25 cases of shared blame, for instance, the prompt already contained a sentence that settled the point or hinted at it.</p>
+<p>Finally, there is no natural place to stop, because the next model will misread a prompt in some new way. A rule for when to stop has to be set in advance, without looking at any answers.</p>
+<p>For these reasons, every score in this post uses the prompts exactly as the blind audit left them, and <a href="#appendix-d-the-16-tasks-whose-prompts-still-have-a-gap">Appendix D</a> lists the 16 tasks with a known gap. A second round would still be worth doing, as long as it is blind too: new sessions that have not seen any answers would ask the stronger question about all 71 tasks, not only these 16, and every model would then answer again. We have not done that yet.</p>
+      </section>
+      <section id="how-the-audit-works" class="paper-section">
+        <h2>How the audit works</h2>
+<figure class="paper-figure">
+  <img src="audit-flow.png" alt="The six steps of the audit, as described in the list below, with the model that runs each step, what it can see, what it hands on and the counts.">
+  <figcaption>Figure 10. The six steps of the audit: what each step sees and what it hands on</figcaption>
+</figure>
+
+<p>An earlier pass of ours started from the places where strong models failed. That finds errors quickly, but it can tilt the fixes toward those models, so we made this audit blind. Each step is a fresh Claude session in its own sandbox, which has no memory and sees no model answers and nothing from the earlier pass. The fixed prompts were final before any model answered them.</p>
+<p>The proof step was worth its cost. Comparing the prompt and the design side by side found 170 problems, and the proof step found 37 more, nearly all of them while checking the design against a Lean model of the prompt. We doubt that more careful reading would have caught most of these. All 71 proofs are complete, and the whole audit took four days and $1,171 of API-equivalent usage, or $16.5 per task. <a href="#appendix-e-what-each-of-the-six-audit-steps-does">Appendix E</a> describes each step.</p>
+      </section>
+      <section id="limits" class="paper-section">
+        <h2>Limits</h2>
+<ul>
+<li><strong>Every session is a Claude model.</strong> Readers from the same family may share blind spots, and no human has reviewed all the fixes yet.</li>
+<li><strong>Opus 5.5 is both the main auditor and one of the graded models.</strong> Prompts that it fixed may suit it better. GPT-6.3-Astra, which had no part in the audit, gains even more.</li>
+<li><strong>The Lean model and the design are linked only by simulation.</strong> The proof is about a model of the design. We compare that model with the real design on recorded runs; we do not prove that they are the same. 11 of the proofs cover only the parameter sizes that the testbench uses.</li>
+<li><strong>Some models have few answers.</strong> Opus, Astra, DeepSeek and Kimi have one answer per task, so their scores can move by a few tasks from run to run. Qwen3.8-27B has only one new answer per task.</li>
+<li><strong>The mutants were judged with iverilog only.</strong> Ten extra mutants turned out to be invisible in Verilator, and we do not count them there.</li>
+<li><strong>These are not official scores.</strong> We grade changed tasks with iverilog and Verilator, so please do not compare the numbers with published cid013 scores.</li>
+</ul>
+      </section>
+      <section id="related-work" class="paper-section">
+        <h2>Related work</h2>
+<p><a href="https://chipagents.ai/research/open-rtl-benchmarks">The Current Open RTL Benchmarks Are Finished</a> (ChipAgents, November 2026) is the closest to our work. It translates the spec, the reference design and the hidden tests of 653 tasks from five open RTL benchmarks into Lean 4, checks them against each other, and has experts review every fix. Only 15% of the tasks have a spec and tests that agree, and after the fixes the pass rates of four models rise by 14 to 23 points. Its CVDP tasks come from the subsets that run on open-source tools, so cid013, which officially needs Xcelium, is not covered. The setting is also reversed: there, tests judge a design that the model writes, while in cid013 the design and its mutants judge a testbench that the model writes, so we have to audit the mutants as well.</p>
+<p><a href="https://arxiv.org/abs/2612.29579">CVDP-Verified</a> appeared while we were finishing. It checks the Python grading code of all CVDP v1.1.0 tasks by static analysis, and adds equivalence and bounded formal checks in a study of 15 area-optimization tasks. It does not look at the prompts, designs or mutants of cid013. We checked our 71 grading scripts for the unchecked return code it describes. Two have it, but only in a coverage step that does not decide the grade.</p>
+<p><a href="https://arxiv.org/abs/2612.32439">AssertALL</a> (Amazon, DVCon U.S. 2027) uses a proof similar to ours. An LLM agent writes a Lean specification and a model of the design, proves that the model meets the specification, and generates assertions that a model checker checks on the RTL. It shows that the assertion set is complete for one industrial block. We use such a proof to audit benchmark tasks, with a weaker link to the RTL: simulation instead of a model checker.</p>
+<p><a href="https://arxiv.org/abs/2605.15537">RTL-BenchMT</a> found flawed tasks in two CVDP categories where the model writes the design. <a href="https://arxiv.org/abs/2612.05355">LeanHardware</a> also uses Lean, but to prove designs written from a spec, not to check benchmark tasks.</p>
+      </section>
+      <section id="if-you-use-cid013" class="paper-section">
+        <h2>If you use cid013</h2>
+<p>We still think cid013 is worth using, because asking a model to catch planted bugs is a good way to test verification, and most of what we found is small enough to fix. If you use it, we suggest three things:</p>
+<ul>
+<li><strong>Look at the task before you blame the model.</strong> When a testbench reports an error on the official design, the cause may be in the design or the prompt.</li>
+<li><strong>Do not read a pass as a complete testbench.</strong> The official mutants test only part of what the prompt asks for.</li>
+<li><strong>Say which simulator and which version of the tasks you used.</strong> The same answer can pass in one and fail in the other.</li>
+</ul>
+      </section>
+      <section id="appendix-a-more-examples-of-task-errors-and-prompt-fixes" class="paper-section">
+        <h2>Appendix A: More examples of task errors and prompt fixes</h2>
+<p><strong>Another bug in a design.</strong> <code>write_through_data_direct_mapped_cache_0004</code> writes the CPU's data into the cache whenever the read/write signal says write, even if the CPU has made no request. Memory is not updated, so a later read can return data that nobody wrote. The fix is to write only when the request signal <code>cpu_strobe</code> is high.</p>
+<p><strong>Three more prompts that contradict themselves.</strong> In each we changed the prompt to match the design.</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>One place says</th>
+<th>Another place says</th>
+<th>What the design does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Serial_Line_Converter_0021</code></td>
+<td>The parity bit makes the total number of 1s odd</td>
+<td>The testbench in the prompt computes the XOR of all input bits, which is even parity</td>
+<td>Even parity</td>
+</tr>
+<tr>
+<td><code>serial_in_parallel_out_0028</code></td>
+<td><code>reset_n</code> is active-high</td>
+<td>The testbench in the prompt resets by driving <code>reset_n</code> to 0</td>
+<td>Resets when <code>reset_n</code> is 0</td>
+</tr>
+<tr>
+<td><code>async_fifo_compute_ram_application_0003</code></td>
+<td>After a reset of one side, "Read should all be 0"</td>
+<td>A reset clears only the pointers and synchronizers</td>
+<td>Reads return the old data still in memory</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Small errors that still cost a pass.</strong> The prompt of <code>caesar_cipher_0036</code> lists a parameter the design does not have, and a testbench that sets it will not compile. In <code>cascaded_adder_0021</code>, the testbench printed in the prompt uses a module name that does not exist.</p>
+<p><strong>A problem that depends on the simulator.</strong> The outputs of <code>morse_code_0024</code> come from an <code>always @(*)</code> block, which runs only when its input changes. If the input never moves after time 0, iverilog shows unknown values (x) while Verilator shows the right ones. We grade with both, so we fixed these too.</p>
+<p><strong>Four shorter prompt edits:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Original</th>
+<th>After the audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bcd_adder_0008</code></td>
+<td>The carry-out (<code>cout</code>) is generated when the sum exceeds the 4-bit limit.</td>
+<td>The carry-out (<code>cout</code>) is generated when the sum exceeds 9.</td>
+</tr>
+<tr>
+<td><code>hill_cipher_0017</code></td>
+<td><code>plaintext</code> (15-bit): Three concatenated 5-bit values representing the plaintext letters.</td>
+<td><code>plaintext</code> (15-bit): Three concatenated 5-bit values representing the plaintext letters P0, P1, P2: P0 in bits [14:10], P1 in bits [9:5], P2 in bits [4:0].</td>
+</tr>
+<tr>
+<td><code>axi_protocol_checkers_0007</code></td>
+<td>Terminate the simulation with an <code>$error</code> message if any protocol violation occurs.</td>
+<td>Terminate the simulation with an <code>$error</code> message if any protocol violation occurs for a request whose inputs are within the allowed ranges. The DUT forwards the deliberately invalid requests of Scenarios 2-6 unchanged, so the violation flagged for them is the expected result of the scenario and is not reported with <code>$error</code>.</td>
+</tr>
+<tr>
+<td><code>apb_dsp_unit_0005</code></td>
+<td>Attempt to write to an out-of-range memory address (e.g., <code>r_write_address = 0x400</code> or <code>0x401</code>).</td>
+<td>Attempt to select an out-of-range memory address: <code>r_write_address</code> is loaded from the 8-bit <code>pwdata</code>, so it cannot exceed <code>0xFF</code> (<code>0x400</code> and <code>0x401</code> cannot be written).</td>
+</tr>
+</tbody>
+</table>
+<p>The first two read like ordinary specification text. The other two are correct but awkward: the AXI sentence is long-winded, and the APB one turns a test scenario into a note that the scenario cannot happen, where a person would probably just delete it.</p>
+      </section>
+      <section id="appendix-b-which-mutants-do-not-count-and-why" class="paper-section">
+        <h2>Appendix B: Which mutants do not count, and why</h2>
+<p>Besides the one in <code>coffee_machines_0003</code>, seven official mutants do not count:</p>
+<ul>
+<li>Three do not compile in either simulator. The official rule treats a mutant that does not compile as caught, so these are free points.</li>
+<li>One in <code>Min_Hamming_Distance_Finder_0007</code> compiles only in Verilator, where it behaves exactly like the design. In Verilator that task cannot be passed either; 11 old answers catch every other mutant and still fail.</li>
+<li>Two change only behavior that the prompt leaves open.</li>
+<li>One shows only on inputs that the prompt neither gives nor asks for.</li>
+</ul>
+<p>We started with 825 extra mutants of our own and set 34 aside, because they had carried old design lines along when we moved them to the fixed designs. Of the other 791, 715 count. Most of the rest show only on inputs nobody asks for (47) or change only what the prompt leaves open (28); one never differs from the design. Where a requirement still had no counting mutant to test it, the audit wrote one, 166 in all.</p>
+<p>Ten of the 715 differ from the design only through x: a register without a reset, say, or a read past the end of a vector. Verilator has no x, so we count them only in iverilog.</p>
+      </section>
+      <section id="appendix-c-how-solid-the-scores-are-and-why-opus-and-astra-still-fail" class="paper-section">
+        <h2>Appendix C: How solid the scores are, and why Opus and Astra still fail</h2>
+<p><strong>Answers that had been failed unfairly.</strong> Of the 63 answers failed unfairly, 45 (26 + 19 in Figure 6) had reported an error on the original design and 18 (17 + 1) had only missed mutants that should not count. In iverilog, 51 were failed unfairly, and 116 of 556 passing answers miss one of our extra mutants. 1,786 of the 1,846 answers contain code. Of the 170 passing answers that miss one of our extra mutants, 72 are in the 20 tasks whose prompt we never touched, so our edits are not the only reason.</p>
+<p><strong>Are the gains larger than chance?</strong> Tested task by task on the 51 changed prompts, p is below 0.003 for five of the six models that improve and 0.03 for CheckmateRTL-9B. In iverilog the same six gain 8 to 31 points, though Qwen4's gain is not significant there (p = 0.07). Qwen3.8-27B, Qwen3.6-27B and Qwen3.5-9B move by 0 to 4 points, which is noise.</p>
+<p><strong>Answers we had to repair or ask for again.</strong> CheckmateRTL-27B opened the code block twice in 45 old and 44 new answers, and our grader then found no code. We removed the extra line in both sets; without that it would pass 97 and 131 answers instead of 111 and 152. Three new Opus 5.5 answers ran past 128,000 output tokens, and our script saved only the last part. We asked those three again, once each, with the same prompt, and all three pass; with the cut answers Opus would have 67 instead of 70. One Kimi answer (<code>apb_dsp_unit_0005</code>) passes in iverilog but counts as not compiling, because Verilator could not build it within our 30-minute limit.</p>
+<p><strong>iverilog has a compile problem of its own.</strong> It lacks some SystemVerilog features, which is why 11 old Opus answers fail to compile there and only 3 in Verilator.</p>
+<p><strong>How much of the gain comes from the fixed designs and mutants alone.</strong> The fixed designs and mutants alone take the old answers from 52 to 55 and from 42 to 47. The rest of the gain comes from answering the fixed prompts.</p>
+<figure class="paper-figure">
+  <img src="before-after.png" alt="Verilator results of 71 answers each. GPT-6.3-Astra: 42 pass on the original tasks, 64 with new answers on the audited tasks. Opus 5.5: 52 and 70.">
+  <figcaption>Figure 11. Opus 5.5 and GPT-6.3-Astra before and after the audit, in Verilator</figcaption>
+</figure>
+
+<p><strong>Why the best models still fail.</strong> One new Opus answer and seven from Astra fail. We took each one, changed a single thing in the answer or in the design, and graded it again.</p>
+<ul>
+<li>Three are Astra's own mistakes: a delay that ends exactly on a clock edge, a line that is not legal SystemVerilog, and a checker that expects one cycle where the prompt says two. With just that repaired, each answer passes.</li>
+<li>The Opus failure is a limit of Verilator. The prompt of <code>Serial_Line_Converter_0021</code> asks for a <code>z</code> input, and Opus passes the literal <code>1'bz</code> as a task argument. That is legal and works in iverilog, but Verilator rejects it.</li>
+<li>The other four come from gaps that we left in the prompts. If we change the designs to match Astra's readings, all four answers pass. Opus passes all four tasks as they are, and in one of them, <code>apb_dsp_unit_0005</code>, the prompt leans toward the design, so part of that blame is Astra's.</li>
+</ul>
+      </section>
+      <section id="appendix-d-the-16-tasks-whose-prompts-still-have-a-gap" class="paper-section">
+        <h2>Appendix D: The 16 tasks whose prompts still have a gap</h2>
+<p>Of the 316 false alarms, 248 are the model's mistake, 28 a prompt that leaves the point open, 25 shared blame, and 11 a limit of Verilator. For 4 we could not show that the prompt was the cause. The share that traces back to the prompt is higher for the stronger models, though their counts are small: 4 of Astra's 6, 3 of Kimi's 5 and 3 of DeepSeek's 6. Opus has none in Verilator.</p>
+<p>Four tasks account for 29 of the 53 that trace back to a prompt:</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Answers</th>
+<th>What the prompt leaves open</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>axi_protocol_checkers_0001</code></td>
+<td>9</td>
+<td>Without a handshake, does the design itself hold the data, or does it rely on stable inputs? The width of <code>strobe</code> is not given</td>
+</tr>
+<tr>
+<td><code>direct_map_cache_0007</code></td>
+<td>8</td>
+<td>Does a compare-write that misses still write the cache? Is dirty 0 on a read miss?</td>
+</tr>
+<tr>
+<td><code>concatenate_0004</code></td>
+<td>7</td>
+<td>While the status reads PROCESS, do the outputs show 0 or already the result?</td>
+</tr>
+<tr>
+<td><code>image_rotate_0010</code></td>
+<td>5</td>
+<td>Does "reverse the rows" mirror each row, or reverse the order of the rows? The same cell says "Clockwise 90°", which settles it, so the blame is shared</td>
+</tr>
+</tbody>
+</table>
+<p>One gap is entirely ours. We changed the design of <code>alu_0007</code> to give 0 for a division by zero and did not say so in the prompt. 7 answers fail because of it, only in iverilog.</p>
+<p>Over both simulators, 16 tasks have a known gap: these five, and <code>apb_dsp_unit_0005</code>, <code>cdc_pulse_synchronizer_0020</code>, <code>coffee_machines_0003</code>, <code>hill_cipher_0017</code>, <code>image_stego_0007</code>, <code>nmea_gps_0009</code>, <code>perceptron_0019</code>, <code>Serial_Line_Converter_0021</code>, <code>serial_in_parallel_out_0038</code>, <code>static_branch_predict_0030</code> and <code>write_through_data_direct_mapped_cache_0004</code>.</p>
+<p>For 40 of the 53 we have a test behind the verdict: we changed the design to the model's reading, and the answer then passed (two of them only in iverilog) and caught every counting official mutant that could be carried over. The other 13 we judged from the text alone, and we count them all as shared blame. Claude models did this check, and no human has reviewed it.</p>
+<p>Counting is the most common slip for DeepSeek and Kimi. DeepSeek is off by one clock edge in <code>lfsr_0069</code> and <code>binary_search_tree_sorting_0032</code>. Kimi expects 1,000 results in <code>matrix_multiplier_0035</code>, where the stimulus it copied from the prompt sends 1,001 inputs.</p>
+      </section>
+      <section id="appendix-e-what-each-of-the-six-audit-steps-does" class="paper-section">
+        <h2>Appendix E: What each of the six audit steps does</h2>
+<p>Opus 5.5 (effort xhigh) runs every step, except for one reader, which is Sonnet 5.5.</p>
+<ol>
+<li><strong>Read.</strong> A reader sees only the prompt. It writes the prompt as a Lean model, split into named requirements, and lists the points it had to guess.</li>
+<li><strong>Compare.</strong> A second session gets the prompt, the design and that model, but no mutants. It looks for every place where they disagree, shows each one in Lean and in simulation, and makes the smallest edit that fixes it. By default it edits the prompt; it touches the design only when the design is clearly wrong.</li>
+<li><strong>Read again.</strong> Two new readers model the fixed prompt, again without the design. Where they disagree or had to guess, the prompt is still unclear, and the next step has to settle the point with a quote from the prompt or fix the prompt.</li>
+<li><strong>Prove.</strong> Lean proves that a model of the fixed design meets the reader's model of the fixed prompt, for every input sequence. To make sure the design model is faithful, it must match recordings of the real design in both simulators, on the prompt's own testbench, on the requested scenarios and on a wide random stimulus. A search over at least 100,000 events checks it further. New problems go back to step 2 once. This step also writes a testbench from the fixed prompt, which must pass on the fixed design in both simulators.</li>
+<li><strong>Judge the mutants.</strong> The last session is the first to see the mutants. It decides from the prompt which ones count, using recordings of each mutant next to the design, and writes new ones for requirements that nothing tests.</li>
+<li><strong>Check.</strong> A script runs the testbench from step 4 on the mutants. It catches every counting official and extra mutant except one official mutant that it cannot compile with, and misses 7 of the 166 new ones, which were written after it. The script also reads the logs of all 450 sessions: none left its own folder, and none saw an answer.</li>
+</ol>
+      </section>
+    </article>
+  </main>
+</body>
+</html>
