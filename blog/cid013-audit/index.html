@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A blind audit of all 71 CVDP cid013 tasks with Lean proofs, iverilog and Verilator: what we found in the tasks, which mutants should count, and how the grades change.">
+  <link rel="canonical" href="https://silicon-evol.github.io/blog/cid013-audit/">
+  <link rel="stylesheet" href="../../research/site.css">
+  <style>
+    .blog .paper-section > * + * { margin-top: 1rem; }
+    .blog .paper-section ul, .blog .paper-section ol { padding-left: 1.4rem; }
+    .blog .paper-section li + li { margin-top: 0.35rem; }
+    .blog .paper-section li > ul { margin-top: 0.35rem; }
+    .blog .paper-section code { font: 0.92em var(--mono); }
+    .blog .paper-section pre code { font-size: inherit; }
+    .blog .paper-section td code { overflow-wrap: anywhere; }
+    .blog img { max-width: 100%; height: auto; }
+    .blog .toc { margin: 0 0 1.5rem; padding: 0.8rem 1rem; border: 1px solid rgba(128, 128, 128, 0.3); border-radius: 8px; font-size: 0.92em; }
+    .blog .toc p { margin: 0 0 0.3rem; font-weight: 600; }
+    .blog .toc ol { margin: 0; padding-left: 1.3rem; }
+    .blog .paper-section table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+    .blog .paper-section td code { word-break: normal; overflow-wrap: normal; font-size: 0.86em; }
+    @media (max-width: 46rem) { .blog .paper-section table { table-layout: fixed; font-size: 0.8em; line-height: 1.4; } .blog .paper-section th, .blog .paper-section td { padding-left: 0.3rem; padding-right: 0.3rem; } .blog .paper-section th:nth-child(1) { width: 25%; } .blog .paper-section th:nth-child(2) { width: 17%; } .blog .paper-section th:nth-child(3) { width: 33%; } }
+    .blog .paper-section th, .blog .paper-section td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+
+    .hf { --blue: #2547bd; --blue-bg: #eef2ff; --blue-ln: #9fb0e8; --red: #b4322a; --slate: #7f8aa6; --track: #e9edf5;
+          --c-pass: #3f9f74; --c-comp: #d5604d; --c-fire: #e0a23a; --c-miss: #7a69cc; --c-none: #c5cad6; --c-ts: #f0b3a8; font-size: 0.9375rem; line-height: 1.4; }
+    .hf p { margin: 0; }
+    .blog .paper-figure.hf { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; width: min(54rem, 100vw - 2rem); margin: 2.2rem 0 2.2rem 50%; transform: translateX(-50%); }
+    .blog .paper-figure.hf.wide, .blog .paper-figure.hf.lead { width: min(64rem, 100vw - 2rem); }
+    .blog .paper-figure.hf.lead { margin-top: 0; margin-bottom: 3rem; }
+    .hf-card { padding: clamp(1rem, 2.4vw, 1.75rem); border: 1px solid var(--line); border-radius: 2px; background: #fff; }
+    .blog .paper-figure.hf figcaption { margin: 0.8rem 0.25rem 0; font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
+    .blog .paper-figure.hf figcaption b { font: 600 0.78rem var(--mono); letter-spacing: 0.04em; color: var(--ink); margin-right: 0.35rem; }
+    .hf-ic { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .hf-eye { font: 600 0.72rem/1.2 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--blue); }
+    .hf-h { margin-top: 0.35rem !important; font-size: 1.16rem; font-weight: 720; letter-spacing: -0.02em; }
+    .hf-note { color: var(--muted); font-size: 0.84rem; }
+    .hf-sub { font-weight: 650; font-size: 0.9rem; }
+    .hf-m { font: 0.9rem var(--mono); }
+    .hf-track { height: 0.5rem; border-radius: 99px; background: var(--track); overflow: hidden; }
+    .hf-track > i { display: block; height: 100%; border-radius: 99px; background: var(--blue); }
+    .hf-track > i.dim { background: var(--slate); }
+    .hf-track.flat, .hf-track.flat > i { border-radius: 3px; } .hf-track.flat { height: 1.25rem; }
+    /* Figure 1 */
+    .hf-tz { display: grid; grid-template-columns: 1fr 1.05fr 1.05fr; }
+    .hf-col { padding: 0.2rem clamp(0.9rem, 2vw, 1.6rem); border-left: 1px solid var(--line); }
+    .hf-col:first-child { border-left: 0; padding-left: 0; } .hf-col:last-child { padding-right: 0; }
+    .hf-h { display: flex; align-items: baseline; gap: 0.55rem; margin-top: 0 !important; }
+    .hf-h > i { font: 500 0.78rem var(--mono); color: var(--muted); }
+    .hf-key { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.3rem !important; color: var(--muted); font-size: 0.82rem; }
+    .hf-key i { flex: none; width: 0.75rem; height: 0.75rem; border: 1px solid var(--blue-ln); border-radius: 3px; background: var(--blue-bg); }
+    .hf-key.t { display: block; } .hf-key code { font: 0.78rem var(--mono); color: var(--ink); background: none; padding: 0; }
+    .hf-fl { display: block; width: 100%; max-width: 19rem; height: auto; margin: 1rem auto 0; overflow: visible; }
+    .hf-fl text { font: 550 13px Geist, Inter, system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
+    .hf-fl text.au { fill: var(--blue); } .hf-fl text.s { font: 400 11px Geist, Inter, system-ui, sans-serif; text-anchor: start; fill: var(--muted); }
+    .hf-fl text.r { font-weight: 400; font-size: 12px; fill: var(--muted); } .hf-fl text.r.b { font-weight: 650; fill: var(--ink); }
+    .hf-fl rect { fill: #f6f7fa; stroke: #d3d8e3; stroke-width: 1; }
+    .hf-fl rect.au { fill: var(--blue-bg); stroke: var(--blue-ln); } .hf-fl rect.bk { fill: #f7f9ff; stroke: #c6d0f1; }
+    .hf-fl .w path { fill: none; stroke: #9aa3b8; stroke-width: 1; }
+    .hf-sum { margin-top: 1rem !important; font-size: 0.86rem; } .hf-sum b { font-weight: 700; } .hf-sum sub { font-size: 0.7em; color: var(--muted); }
+    .hf-reg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 17rem; margin-top: 0.7rem; }
+    .hf-reg .ix { padding-bottom: 0.2rem; text-align: center; font: 0.68rem var(--mono); color: var(--muted); }
+    .hf-reg b { padding: 0.36rem 0; border: 1px solid #d3d8e3; border-left-width: 0; background: #f6f7fa; text-align: center; font: 600 0.92rem var(--mono); }
+    .hf-reg b:nth-of-type(2) { border-left-width: 1px; border-radius: 6px 0 0 6px; } .hf-reg b:last-of-type { border-radius: 0 6px 6px 0; }
+    .hf-reg b.cut { margin-right: 0.45rem; border: 1px solid #ecc1bc; border-radius: 6px; background: #fdf1ef; color: var(--red); }
+    .hf-reg .bk6 { grid-column: 2 / 8; height: 0.4rem; margin-top: 0.3rem; border: 1px solid #b9c1d2; border-top: 0; border-radius: 0 0 5px 5px; }
+    .hf-reg .l1, .hf-reg .l6 { padding-top: 0.25rem; font-size: 0.78rem; color: var(--muted); text-align: center; } .hf-reg .l1 { margin-right: 0.45rem; color: var(--red); font-weight: 600; } .hf-reg .l6 { grid-column: 2 / 8; }
+    .hf-eq { display: grid; grid-template-columns: auto 1fr auto; gap: 0.3rem 0.8rem; align-items: baseline; max-width: 17rem; margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--line); font-size: 0.84rem; color: var(--muted); }
+    .hf-eq code { font: 0.86rem var(--mono); color: var(--ink); background: none; padding: 0; } .hf-eq b { font: 700 0.95rem var(--mono); } .hf-eq .ok { color: var(--blue); } .hf-eq .bad { color: var(--red); }
+    .hf-call { margin-top: 0.9rem !important; font-size: 0.9rem; line-height: 1.45; } .hf-call b { color: var(--red); }
+    .hf-stat { margin-top: 1.25rem !important; font-size: 0.88rem; color: var(--muted); line-height: 1.3; } .hf-h + .hf-stat { margin-top: 0.8rem !important; }
+    .hf-stat b { display: block; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; } .hf-stat.red b { color: var(--red); }
+    .hf-un { height: 5px; margin-top: 0.55rem; border-radius: 3px; background: #e9ecf3; } .hf-un i { display: block; height: 100%; border-radius: 3px; background: #4563cf; } .hf-un.dim i { background: #a3abc0; }
+    .hf-pair { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.5rem 0.7rem; margin-top: 0.6rem; font-size: 0.8rem; color: var(--muted); } .hf-pair .hf-un { margin-top: 0; } .hf-pair b { font: 600 0.8rem var(--mono); color: var(--ink); } .hf-pair b.dim { color: var(--muted); font-weight: 500; }
+    .hf-tz .hf-note { margin-top: 0.45rem; font-size: 0.78rem; line-height: 1.4; }
+    .hf-big { margin-top: 0.55rem !important; display: flex; align-items: baseline; gap: 0.6rem; font-size: 0.86rem; color: var(--muted); }
+    .hf-big b { flex: none; font-size: 1.7rem; font-weight: 760; letter-spacing: -0.03em; color: var(--blue); }
+    .hf-big + .hf-track { margin-top: 0.45rem; }
+    /* stacked bars: Figures 2, 5, 7 */
+    .hf-leg { display: flex; flex-wrap: wrap; gap: 0.35rem 1.3rem; margin-bottom: 0.9rem; font-size: 0.84rem; color: var(--muted); }
+    .hf-leg span { display: inline-flex; align-items: center; gap: 0.45rem; } .hf-leg i { width: 0.75rem; height: 0.75rem; border-radius: 2px; }
+    .hf i.pass { background: var(--c-pass); } .hf i.comp { background: var(--c-comp); } .hf i.fire { background: var(--c-fire); } .hf i.miss { background: var(--c-miss); } .hf i.none { background: var(--c-none); } .hf i.ts { background: var(--c-ts); }
+    .hf-bar { display: flex; gap: 2px; height: 1.3rem; min-width: 0; }
+    .hf-bar i, .hf-track.seg i { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; border-radius: 2px; font: normal 600 0.72rem var(--mono); color: #fff; white-space: nowrap; }
+    .hf-bar i.fire, .hf-bar i.none, .hf-track.seg i.ts { color: var(--ink); }
+    .hf-grp, .hf-headrow { display: grid; grid-template-columns: 11.5rem 4.2rem minmax(0, 1fr) 3rem 2.6rem; align-items: center; gap: 0.28rem 0.7rem; }
+    .hf-grp { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+    .hf-headrow span { font: 600 0.68rem/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: right; padding-bottom: 0.35rem; }
+    .hf-name { grid-row: span 2; font-weight: 650; font-size: 0.92rem; } .hf-grp.x .hf-name { grid-row: span 3; }
+    .hf-w { font-size: 0.82rem; color: var(--muted); }
+    .hf-v, .hf-d { font: 700 0.86rem var(--mono); text-align: right; } .hf-v.dim { font-weight: 500; color: var(--muted); }
+    .hf-d.up { color: var(--c-pass); } .hf-d.dn { color: var(--c-comp); }
+    .hf-grp.x, .hf-headrow.x { grid-template-columns: 11.5rem 4.6rem minmax(0, 1fr) 3.4rem; } .hf-headrow.x span { white-space: nowrap; } .hf-headrow.x span:nth-child(3) { display: none; } .hf-headrow.x span:last-child { grid-column: 3 / -1; }
+    .hf-track.seg { display: flex; gap: 2px; background: var(--track); } .hf-track.seg i { height: 100%; }
+    /* Figure 3 */
+    .hf-aleg { margin-bottom: 1.1rem; } .hf-leg i.nd { width: 0.85rem; height: 0.85rem; border: 1px solid var(--blue-ln); border-radius: 50%; background: var(--blue-bg); } .hf-leg i.nd.sq { border-radius: 3px; border-color: #d3d8e3; background: #f1f3f7; }
+    .hf-steps, .hf-mx { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 1.1rem; }
+    .hf-steps { grid-template-rows: auto auto auto auto; }
+    .hf-st { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; }
+    .hf-nd { position: relative; } .hf-nd i { position: relative; z-index: 1; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border: 1px solid var(--blue-ln); border-radius: 50%; background: var(--blue-bg); color: var(--blue); font: normal 600 0.78rem var(--mono); }
+    .hf-nd.sq i { border-radius: 6px; border-color: #d3d8e3; background: #f1f3f7; color: var(--ink); }
+    .hf-nd::after { content: ""; position: absolute; left: 2.1rem; right: -0.7rem; top: 50%; border-top: 1px solid #b9c1d2; }
+    .hf-nd::before { content: ""; position: absolute; right: -0.7rem; top: 50%; width: 6px; height: 6px; border-top: 1px solid #9aa3b8; border-right: 1px solid #9aa3b8; transform: translateY(-50%) rotate(45deg); }
+    .hf-st:last-child .hf-nd::after, .hf-st:last-child .hf-nd::before { display: none; }
+    .hf-sname { margin-top: 0.7rem !important; font-weight: 650; font-size: 0.92rem; line-height: 1.25; }
+    .hf-snum { margin-top: 0.55rem !important; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .hf-st .hf-note { margin-top: 0.25rem; font-size: 0.8rem; line-height: 1.35; }
+    .hf-mx { margin-top: 1.5rem; padding-top: 1.1rem; border-top: 1px solid var(--line); align-items: center; }
+    .hf-mxh { grid-column: 1 / -1; padding-bottom: 0.5rem; font-weight: 650; font-size: 0.92rem; } .hf-mxn { display: none; }
+    .hf-mxl { grid-column: 1 / -1; padding-top: 0.55rem; font-size: 0.8rem; color: var(--muted); } .hf-mxl.bad { color: var(--red); font-weight: 650; }
+    .hf-dot { height: 0.42rem; margin-top: 0.35rem; border-radius: 99px; background: #e9ecf3; } .hf-dot.on { background: #4563cf; }
+    .hf-dot.bad { background: none; border: 1px dashed #e3b3ae; }
+    /* Figure 4 */
+    .hf-list { display: grid; grid-template-columns: minmax(0, auto) minmax(5rem, 1fr) 2.6rem; align-items: center; gap: 0.55rem 0.9rem; }
+    .hf-list .hf-l { font-size: 0.9rem; } .hf-list b { font: 700 0.86rem var(--mono); text-align: right; } .hf-list .hf-track { background: transparent; }
+    /* Figure 5 */
+    .hf-mut { display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(1.4rem, 3.4vw, 2.8rem); }
+    .hf-mcol + .hf-mcol { padding-left: clamp(1.4rem, 3.4vw, 2.8rem); border-left: 1px solid var(--line); }
+    .hf-mcol > .hf-note { margin-top: 0.3rem; } .hf-mcol .hf-big b { color: var(--ink); } .hf-mcol .hf-track i { background: #3f9f74; }
+    .hf-mno { margin-top: 1.15rem !important; padding-top: 0.8rem; border-top: 1px solid var(--line); color: var(--muted); }
+    .hf-mwhy { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: 0.35rem 0.5rem; margin-top: 0.55rem; font-size: 0.86rem; }
+    .hf-mwhy b { font: 700 0.86rem var(--mono); text-align: right; } .hf-mwhy span { color: var(--muted); }
+    /* Figure 6 */
+    .hf-sk { display: block; width: 100%; height: auto; } .hf-sk text { font: 13px Geist, Inter, system-ui, sans-serif; fill: var(--ink); } .hf-sk .n { font: 600 12px var(--mono); fill: var(--muted); } .hf-sk .ln { font: 600 11.5px var(--mono); fill: var(--ink); }
+    .hf-sk .eye { font: 600 10.5px var(--mono); letter-spacing: 0.12em; fill: var(--muted); }
+    @media (max-width: 46rem) {
+      .hf-tz { grid-template-columns: 1fr; } .hf-col, .hf-col:first-child, .hf-col:last-child { padding: 1.1rem 0; border-left: 0; border-top: 1px solid var(--line); } .hf-col:first-child { border-top: 0; padding-top: 0; }
+      .hf-grp, .hf-headrow, .hf-grp.x, .hf-headrow.x { grid-template-columns: 3.9rem minmax(0, 1fr) 2.6rem 2.2rem; } .hf-grp.x, .hf-headrow.x { grid-template-columns: 4.4rem minmax(0, 1fr) 2.6rem; }
+      .hf-name, .hf-grp.x .hf-name { grid-row: auto; grid-column: 1 / -1; } .hf-headrow span:first-child { display: none; } .hf-headrow span { white-space: normal; } .hf-headrow.x span:last-child { grid-column: 1 / -1; }
+      .hf-steps { grid-template-columns: 1fr; grid-template-rows: none; } .hf-st { grid-row: auto; grid-template-rows: none; grid-template-columns: 1.7rem minmax(0, 1fr) auto; column-gap: 0.8rem; align-items: baseline; padding-bottom: 1rem; } .hf-st .hf-nd { grid-row: span 2; align-self: start; } .hf-nd::after { left: 0.85rem; right: auto; top: 2.1rem; bottom: -2.6rem; height: auto; border-top: 0; border-left: 1px solid #b9c1d2; } .hf-nd::before { display: none; } .hf-st .hf-sname, .hf-st .hf-snum { margin-top: 0 !important; } .hf-st .hf-snum { font-size: 1.15rem; } .hf-st .hf-note { grid-column: 2 / -1; }
+      .hf-mx { column-gap: 0.4rem; } .hf-mxn { display: block; font: 600 0.72rem var(--mono); color: var(--muted); }
+      .hf-list { grid-template-columns: 1fr 2.6rem; } .hf-list .hf-l { grid-column: 1 / -1; margin-bottom: -0.4rem; }
+      .hf-mut { grid-template-columns: 1fr; } .hf-mcol + .hf-mcol { margin-top: 1.3rem; padding: 1.3rem 0 0; border-left: 0; border-top: 1px solid var(--line); }
+      .hf-skw { overflow-x: auto; } .hf-sk { min-width: 42rem; } .hf-bar i.t, .hf-track.seg i.t { font-size: 0; }
+    }
+
+    /* ---------- this page's own look; read by make_page.py after the site css and the figure css ---------- */
+    .read-bar { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 20; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); animation: read-bar linear both; animation-timeline: scroll(root); }
+    @keyframes read-bar { to { transform: scaleX(1); } }
+    @supports not (animation-timeline: scroll()) { .read-bar { display: none; } }
+
+    /* fonts: Geist and Geist Mono, SIL Open Font License (fonts/LICENSE.txt) */
+    @font-face { font-family: "Geist"; src: url(fonts/Geist-Variable.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: "Geist Mono"; src: url(fonts/GeistMono-Variable.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+    :root { --mono: "Geist Mono", ui-monospace, SFMono-Regular, Consolas, monospace; --hero: #090d1a; --accent-hi: #93a9ff; }
+    body, .hf, .hf-sk text { font-family: "Geist", Inter, system-ui, sans-serif; }
+    body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01", "cv11"; }
+
+    /* site header: only the GitHub link, as a pill */
+    .site-header { position: relative; z-index: 2; background: var(--paper); }
+    .site-nav a[href*="github.com"] { padding: 0.45rem 1rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-weight: 550; }
+    .site-nav a[href*="github.com"]:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+
+    /* dark opening band: title over a drawn background (gradients, a dot grid and film grain; no image file) */
+    .post-hero { position: relative; overflow: hidden; isolation: isolate; background: var(--hero); color: #fff; }
+    .post-hero-bg, .post-hero-bg::before, .post-hero-bg::after { position: absolute; inset: 0; content: ""; }
+    .post-hero-bg { z-index: -1; background:
+        radial-gradient(38% 70% at 8% 18%, rgba(66, 104, 255, 0.62), transparent 68%),
+        radial-gradient(34% 55% at 34% 104%, rgba(126, 96, 255, 0.34), transparent 70%),
+        radial-gradient(26% 38% at 101% 104%, rgba(255, 178, 96, 0.55), transparent 72%),
+        radial-gradient(60% 50% at 70% 100%, rgba(255, 214, 170, 0.10), transparent 70%),
+        linear-gradient(100deg, #0d1430 0%, #090d1a 46%, #0b0c12 100%); }
+    .post-hero-bg::before { background-image: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0.8px, transparent 1.3px); background-size: 26px 26px;
+        -webkit-mask-image: linear-gradient(100deg, transparent 30%, #000 78%); mask-image: linear-gradient(100deg, transparent 30%, #000 78%); opacity: 0.32; }
+    .post-hero-bg::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); mix-blend-mode: overlay; opacity: 0.5; }
+    .post-hero-inner { max-width: 64rem; padding-block: clamp(4.5rem, 11vw, 8.5rem) clamp(2.6rem, 6vw, 4.2rem); }
+    .post-kicker { display: flex; align-items: center; gap: 0.7rem; margin: 0; font: 500 0.8rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-hi); }
+    .post-kicker i { width: 1.6rem; height: 1px; background: currentColor; }
+    .post-hero h1 { max-width: 17ch; margin: 1.1rem 0 0; font-size: clamp(2.2rem, 5.4vw, 3.6rem); font-weight: 760; line-height: 1.04; letter-spacing: -0.035em; color: #fff; text-wrap: balance; }
+
+    /* under the band: who, what, how graded */
+    .blog.paper { padding-top: clamp(1.8rem, 4vw, 3rem); }
+    .blog .paper-header { margin: 0 0 2.4rem; text-align: left; }
+    .post-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem 2rem; margin: 0; padding-top: 1.1rem; border-top: 1px solid var(--line); }
+    .post-meta dt { font: 400 0.75rem/1.3 var(--mono); letter-spacing: 0.02em; color: var(--muted); }
+    .post-meta dd { margin: 0.3rem 0 0; font-size: 0.98rem; font-weight: 500; }
+
+    /* text */
+    .blog article { counter-reset: sec; }
+    .blog .paper-section { max-width: 43rem; margin-top: 4.2rem; font-size: 1.125rem; line-height: 1.7; }
+    .blog .paper-header + figure + nav + .paper-section, .blog .paper-section:first-of-type { margin-top: 0; }
+    .blog .paper-section > * + * { margin-top: 1.25rem; }
+    .blog .paper-section h2 { margin: 0 0 1.3rem; font-size: clamp(1.55rem, 3.2vw, 2rem); font-weight: 680; line-height: 1.16; letter-spacing: -0.025em; text-wrap: balance; }
+    .blog .paper-section h2::before { counter-increment: sec; content: counter(sec, decimal-leading-zero); display: block; margin-bottom: 0.7rem; font: 500 0.8rem/1 var(--mono); letter-spacing: 0.08em; color: var(--accent); }
+    .blog .paper-section a { text-decoration: none; font-weight: 500; }
+    .blog .paper-section a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+    .blog .paper-section :not(pre) > code { padding: 0.08em 0.32em; border-radius: 4px; background: #edf0f7; font-size: 0.86em; }
+    .blog .paper-section ul { padding-left: 1.2rem; }
+    .blog .paper-section li + li { margin-top: 0.6rem; }
+    .blog .paper-section li::marker { color: var(--accent); }
+
+    /* contents: a rail beside the text on wide screens, left out on narrow ones */
+    .blog .toc { max-width: 43rem; margin: 0 auto 2.6rem; padding: 0.9rem 0 1rem; border: 0; border-block: 1px solid var(--line); border-radius: 0; font-size: 0.9rem; line-height: 1.4; }
+    .blog .toc p { margin: 0 0 0.6rem; font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .blog .toc ol { margin: 0; padding: 0; list-style: none; counter-reset: toc; display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 2rem; }
+    .blog .toc li { counter-increment: toc; margin: 0; }
+    .blog .toc a { color: var(--ink); text-decoration: none; }
+    .blog .toc a::before { content: counter(toc, decimal-leading-zero) "  "; font: 500 0.72rem var(--mono); color: var(--accent); }
+    .blog .toc a:hover { color: var(--accent); }
+    @media (max-width: 46rem) { .blog .toc ol { grid-template-columns: 1fr; } }
+    @media (min-width: 100rem) {
+      .blog .toc { position: fixed; max-width: none; top: 7.5rem; left: calc(50vw - 32rem - 14.5rem); width: 12.5rem; margin: 0; padding: 0; border: 0; border-radius: 0; font-size: 0.82rem; line-height: 1.4; }
+      .blog .toc p { margin: 0 0 0.7rem; font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+      .blog .toc ol { display: block; border-left: 1px solid var(--line); }
+      .blog .toc li { padding: 0.32rem 0 0.32rem 0.9rem; }
+      .blog .toc a { color: var(--muted); }
+      .blog .toc a::before { color: #9aa3b8; }
+      .blog .toc a:hover { color: var(--accent); }
+    }
+
+    /* table */
+    .blog .tbl { width: min(54rem, 100vw - 2rem); margin: 1.8rem 0 1.8rem 50%; transform: translateX(-50%); border: 1px solid var(--line); border-radius: 2px; background: #fff; overflow: hidden; }
+    .blog .paper-section .tbl table { width: 100%; border-collapse: collapse; font-size: 0.9rem; line-height: 1.5; }
+    .blog .paper-section .tbl th { padding: 0.7rem 1rem; background: #f4f6fb; border-bottom: 1px solid var(--line); font: 500 0.72rem/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: left; vertical-align: bottom; }
+    .blog .paper-section .tbl td { padding: 0.8rem 1rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .blog .paper-section .tbl tr:last-child td { border-bottom: 0; }
+    .blog .paper-section .tbl td:first-child { font-weight: 600; }
+    .blog .paper-section .tbl td code { padding: 0; background: none; font-size: 0.82rem; color: var(--accent); white-space: nowrap; }
+
+    /* one design line, official and fixed */
+    .blog .diff { width: min(54rem, 100vw - 2rem); margin: 1.8rem 0 1.8rem 50%; transform: translateX(-50%); border: 1px solid var(--line); border-radius: 2px; background: #fff; overflow: hidden; }
+    .blog .diff > * { margin: 0; }
+    .blog .diff-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); background: #f4f6fb; }
+    .blog .paper-section .diff-head code { padding: 0; background: none; font: 600 0.84rem var(--mono); }
+    .blog .diff-head span { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .blog .diff-row { display: grid; grid-template-columns: 5.2rem minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: 0.3rem 1.1rem; padding: 0.7rem 1rem; }
+    .blog .diff-row span { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+    .blog .paper-section .diff-row code { padding: 0; background: none; font: 0.88rem var(--mono); white-space: nowrap; }
+    .blog .diff-row em { font-style: normal; font-size: 0.86rem; color: var(--muted); text-align: right; }
+    .blog .diff-row.del { background: #fdf0ee; } .blog .diff-row.del span { color: #b4322a; }
+    .blog .diff-row.add { background: #ecf6f1; } .blog .diff-row.add span { color: #2c7a57; }
+
+    /* closing box */
+    .blog .next { position: relative; overflow: hidden; isolation: isolate; margin-top: 2.6rem; padding: 1.7rem 1.8rem 1.9rem; background: var(--hero); color: #fff; border-radius: 14px; }
+    .blog .next::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(50% 120% at 0% 0%, rgba(66, 104, 255, 0.55), transparent 70%), radial-gradient(35% 90% at 100% 110%, rgba(255, 178, 96, 0.4), transparent 72%); }
+    .blog .next > * { margin: 0; } .blog .next > * + * { margin-top: 0.8rem; }
+    .blog .next-eye { font: 500 0.75rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-hi); }
+    .blog .paper-section a.next-link { display: inline-flex; gap: 0.6rem; margin-top: 0.3rem; padding: 0.65rem 1.15rem; background: #fff; color: var(--ink); font-size: 0.98rem; font-weight: 600; text-decoration: none; border-radius: 999px; transition: background 0.15s; }
+    .blog .paper-section a.next-link span { transition: transform 0.15s; }
+    .blog .paper-section a.next-link:hover { background: var(--accent-hi); text-decoration: none; } .blog .paper-section a.next-link:hover span { transform: translateX(3px); }
+
+    @media (max-width: 46rem) {
+      .blog .paper-section { font-size: 1.04rem; line-height: 1.68; margin-top: 3.2rem; }
+      .post-meta { grid-template-columns: 1fr 1fr; gap: 0.9rem 1.2rem; }
+      .blog .paper-section .tbl table { table-layout: fixed; font-size: 0.8rem; line-height: 1.4; }
+      .blog .paper-section .tbl th, .blog .paper-section .tbl td { padding: 0.55rem 0.5rem; }
+      .blog .paper-section .tbl td code { white-space: normal; font-size: 0.74rem; }
+      .blog .diff-row { grid-template-columns: 1fr; } .blog .diff-row em { text-align: left; }
+      .blog .paper-section .diff-row code { white-space: normal; overflow-wrap: anywhere; }
+    }
+  </style>
+  <title>We checked all 71 testbench tasks in CVDP. 60 needed a fix | Silicon-Evol</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="read-bar" aria-hidden="true"></div>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="../../"><span class="chip-mark" aria-hidden="true"></span>Silicon-Evol</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="https://github.com/silicon-evol">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <section class="post-hero">
+    <div class="post-hero-bg" aria-hidden="true"></div>
+    <div class="shell post-hero-inner">
+      <p class="post-kicker"><i aria-hidden="true"></i>Blog · January 2027</p>
+      <h1>We checked all 71 testbench tasks in CVDP. 60 needed a fix</h1>
+    </div>
+  </section>
+  <main id="main" class="shell paper blog" tabindex="-1">
+    <article>
+      <header class="paper-header">
+        <dl class="post-meta">
+          <div><dt>Authors</dt><dd>Silicon-Evol</dd></div>
+          <div><dt>Benchmark</dt><dd>CVDP · cid013 · 71 tasks</dd></div>
+          <div><dt>Graded with</dt><dd>Verilator, not official</dd></div>
+          <div><dt>Reading time</dt><dd>7 min</dd></div>
+        </dl>
+      </header>
+<figure class="paper-figure hf lead">
+  <div class="hf-card" role="img" aria-label="Three panels. The task: a prompt describes a design, the model writes a testbench, which must report no error on the official design and catch every planted bug in the mutants. One example: in hill_cipher_0017 the design keeps a sum of up to 75 in 6 bits, which hold 63, so a correct testbench reports an error and fails. What fixing changes: 60 of 71 tasks needed a fix; GPT-6.3-Astra goes from 59% to 90%; 31% of passing answers still miss an extra bug."><div class="hf-tz">
+  <div class="hf-col">
+    <p class="hf-h"><i>a</i>What earns a pass?</p>
+    <p class="hf-key"><i></i>Blue: the parts we audited</p>
+    <svg class="hf-fl" viewBox="0 0 300 234" role="img" aria-label="The model reads the task prompt and writes a testbench. The simulator runs the testbench on the official design, where it must report no error, and on the mutants, where it must report an error on every one.">
+  <defs><marker id="hfa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0.8 1.2 7 4 0.8 6.8z" fill="#9aa3b8"/></marker></defs>
+  <g class="w"><path d="M150 38V62" marker-end="url(#hfa)"/><path d="M150 100V111Q150 120 141 120H85Q76 120 76 129V144" marker-end="url(#hfa)"/><path d="M150 111Q150 120 159 120H217Q226 120 226 129V140" marker-end="url(#hfa)"/></g>
+  <rect class="au" x="70" y="2" width="160" height="36" rx="7"/><text x="150" y="25" class="au">Task prompt</text>
+  <text x="159" y="54" class="s">the model reads it</text>
+  <rect class="tb" x="70" y="64" width="160" height="36" rx="7"/><text x="150" y="87">Model&#8217;s testbench</text>
+  <text x="159" y="114" class="s">the simulator runs it on</text>
+  <rect class="au" x="10" y="146" width="132" height="38" rx="7"/><text x="76" y="170" class="au">Official design</text>
+  <rect class="au bk" x="174" y="142" width="116" height="38" rx="7"/><rect class="au bk" x="170" y="146" width="116" height="38" rx="7"/><rect class="au" x="166" y="150" width="116" height="38" rx="7"/><text x="224" y="174" class="au">Mutants</text>
+  <text x="76" y="209" class="r">must report</text><text x="76" y="226" class="r b">no error</text>
+  <text x="224" y="209" class="r">must report an error</text><text x="224" y="226" class="r b">on every one</text>
+</svg>
+  </div>
+  <div class="hf-col">
+    <p class="hf-h"><i>b</i>One bit flips the grade</p>
+    <p class="hf-key t"><code>hill_cipher_0017</code> adds three numbers of up to 25</p>
+    <p class="hf-m hf-sum">25 + 25 + 25 = 75 = <b>1001011</b><sub>2</sub></p>
+    <div class="hf-reg"><span class="ix">6</span><span class="ix">5</span><span class="ix">4</span><span class="ix">3</span><span class="ix">2</span><span class="ix">1</span><span class="ix">0</span><b class="cut">1</b><b class="">0</b><b class="">0</b><b class="">1</b><b class="">0</b><b class="">1</b><b class="">1</b><span class="bk1"></span><span class="bk6"></span><span class="l1">lost</span><span class="l6">the 6 bits the design keeps</span></div>
+    <div class="hf-eq"><span>With 7 bits</span><code>75 mod 26 = 23</code><b class="ok">X</b>
+      <span>With 6 bits</span><code>11 mod 26 = 11</code><b class="bad">L</b></div>
+    <p class="hf-call">The testbench catches the error.<br><b>The grader fails the testbench.</b></p>
+  </div>
+  <div class="hf-col">
+    <p class="hf-h"><i>c</i>What changed?</p>
+    <p class="hf-stat"><b>60</b> of 71 tasks needed a fix</p>
+    <div class="hf-un "><i style="width:84.5%"></i></div>
+    <p class="hf-stat"><b>42 → 64</b> tasks passed by GPT-6.3-Astra</p>
+    <div class="hf-pair"><span>Original</span><div class="hf-un dim"><i style="width:59.2%"></i></div><b class="dim">42</b><span>Fixed</span><div class="hf-un "><i style="width:90.1%"></i></div><b>64</b></div>
+    <p class="hf-stat red"><b>31%</b> of passing answers miss an extra bug</p>
+    <p class="hf-note">250 of 795 answers of nine models to the fixed tasks. Tasks are graded in Verilator.</p>
+  </div>
+</div></div>
+  <figcaption><b>Figure 1</b>A cid013 task, one of the errors we found, and what fixing the tasks changes</figcaption>
+</figure>
+      <nav class="toc" aria-label="Contents">
+        <p>Contents</p>
+        <ol>
+          <li><a href="#fixing-the-tasks-lifts-the-strong-models-most">Fixing the tasks lifts the strong models most</a></li>
+          <li><a href="#how-we-audited-blind-in-six-steps-with-a-proof">How we audited: blind, in six steps, with a proof</a></li>
+          <li><a href="#most-problems-are-in-the-prompt-but-half-the-designs-had-to-change">Most problems are in the prompt, but half the designs had to change</a></li>
+          <li><a href="#where-the-gain-comes-from">Where the gain comes from</a></li>
+          <li><a href="#the-official-simulator-adds-failures-of-its-own">The official simulator adds failures of its own</a></li>
+          <li><a href="#if-you-use-cid013">If you use cid013</a></li>
+        </ol>
+      </nav>
+
+      <section class="paper-section">
+<p>In November, ChipAgents showed in <a href="https://chipagents.ai/research/open-rtl-benchmarks">The Current Open RTL Benchmarks Are Finished</a> that only 15% of the tasks across five open benchmarks for RTL, the code that describes a chip, had a specification and tests that agree. Their study left out the 71 tasks of cid013, a category of NVIDIA's benchmark <a href="https://github.com/NVlabs/cvdp_benchmark">CVDP</a>, because grading them officially takes a commercial simulator. This post audits all 71.</p>
+<p>In a cid013 task, a model reads the description of a chip design, which we call the prompt, and writes a testbench, the code that checks whether the design works. The testbench passes if it reports no error on the official design and an error on every <strong>mutant</strong>, a copy of that design with one planted bug. Our audit is blind, so no model's answers shaped the fixes, and it checks each fixed design against its prompt with a proof that a computer verifies. It finds that 60 of the 71 tasks (85%) need a fix. All pass rates in this post come from Verilator, an open-source simulator, so they are not official scores.</p>
+      </section>
+      <section id="fixing-the-tasks-lifts-the-strong-models-most" class="paper-section">
+        <h2>Fixing the tasks lifts the strong models most</h2>
+<p>Eleven models answered both the original prompts and the fixed ones, with the same settings and one to four answers per task. Every answer was written in a single pass: the model could not run a simulator or try again. Figure 2 shows the share of each model's answers with each outcome, and the pass rate is the share that pass. An answer is not finished when the model stops before the code ends.</p>
+<figure class="paper-figure hf wide">
+  <div class="hf-card" role="img" aria-label="Two stacked bars per model, original tasks and fixed tasks, split into pass, doesn&#x27;t compile, reports an error on the design, misses a mutant, and not finished or banned construct, in percent, Verilator. Pass rates: Opus 5.5 73% to 99%, GPT-6.3-Astra 59% to 90%, DeepSeek-V4.1-Flash 49% to 82%, Kimi K3.1 Pro 51% to 75%, Muse-Glimmer-1.5-30B 48% to 71%, CheckmateRTL-27B 36% to 54%, Qwen4-35B-A3B 36% to 50%, CheckmateRTL-9B 30% to 36%, Qwen3.8-27B 23% to 31%, Qwen3.6-27B 26% to 24%, Qwen3.5-9B 1% to 2%. For the top eight models the largest failure on the original tasks is an error reported on the design: 20% to 36% of answers; on the fixed tasks 0% to 30%."><div class="hf-res2"><div class="hf-leg"><span><i class="pass"></i>Pass</span><span><i class="comp"></i>Doesn&#x27;t compile</span><span><i class="fire"></i>Reports an error on the design</span><span><i class="miss"></i>Misses a mutant</span><span><i class="none"></i>Not finished or banned construct</span></div><div class="hf-headrow"><span></span><span></span><span></span><span>Pass rate</span><span>Change</span></div><div class="hf-grp"><b class="hf-name">Opus 5.5</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass" style="flex:52" title="Pass: 73.2%">73%</i><i class="comp t" style="flex:4" title="Doesn&#x27;t compile: 5.6%"></i><i class="fire" style="flex:14" title="Reports an error on the design: 19.7%">20%</i><i class="miss t" style="flex:1" title="Misses a mutant: 1.4%"></i></div><span class="hf-v dim">73%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass" style="flex:70" title="Pass: 98.6%">99%</i><i class="comp t" style="flex:1" title="Doesn&#x27;t compile: 1.4%"></i></div><span class="hf-v">99%</span><span class="hf-d up">+26</span></div><div class="hf-grp"><b class="hf-name">GPT-6.3-Astra</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass" style="flex:42" title="Pass: 59.2%">59%</i><i class="comp t" style="flex:3" title="Doesn&#x27;t compile: 4.2%"></i><i class="fire" style="flex:24" title="Reports an error on the design: 33.8%">34%</i><i class="miss t" style="flex:2" title="Misses a mutant: 2.8%"></i></div><span class="hf-v dim">59%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass" style="flex:64" title="Pass: 90.1%">90%</i><i class="comp t" style="flex:1" title="Doesn&#x27;t compile: 1.4%"></i><i class="fire t" style="flex:6" title="Reports an error on the design: 8.5%">8%</i></div><span class="hf-v">90%</span><span class="hf-d up">+31</span></div><div class="hf-grp"><b class="hf-name">DeepSeek-V4.1-Flash</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass" style="flex:35" title="Pass: 49.3%">49%</i><i class="comp t" style="flex:6" title="Doesn&#x27;t compile: 8.5%">8%</i><i class="fire" style="flex:25" title="Reports an error on the design: 35.2%">35%</i><i class="miss t" style="flex:3" title="Misses a mutant: 4.2%"></i><i class="none t" style="flex:2" title="Not finished or banned construct: 2.8%"></i></div><span class="hf-v dim">49%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass" style="flex:58" title="Pass: 81.7%">82%</i><i class="comp t" style="flex:4" title="Doesn&#x27;t compile: 5.6%"></i><i class="fire t" style="flex:6" title="Reports an error on the design: 8.5%">8%</i><i class="miss t" style="flex:3" title="Misses a mutant: 4.2%"></i></div><span class="hf-v">82%</span><span class="hf-d up">+33</span></div><div class="hf-grp"><b class="hf-name">Kimi K3.1 Pro</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass" style="flex:36" title="Pass: 50.7%">51%</i><i class="comp t" style="flex:10" title="Doesn&#x27;t compile: 14.1%">14%</i><i class="fire" style="flex:20" title="Reports an error on the design: 28.2%">28%</i><i class="miss t" style="flex:5" title="Misses a mutant: 7.0%">7%</i></div><span class="hf-v dim">51%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass" style="flex:53" title="Pass: 74.6%">75%</i><i class="comp t" style="flex:11" title="Doesn&#x27;t compile: 15.5%">15%</i><i class="fire t" style="flex:5" title="Reports an error on the design: 7.0%">7%</i><i class="miss t" style="flex:2" title="Misses a mutant: 2.8%"></i></div><span class="hf-v">75%</span><span class="hf-d up">+24</span></div><div class="hf-grp"><b class="hf-name">Muse-Glimmer-1.5-30B</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass" style="flex:136" title="Pass: 47.9%">48%</i><i class="comp t" style="flex:35" title="Doesn&#x27;t compile: 12.3%">12%</i><i class="fire" style="flex:99" title="Reports an error on the design: 34.9%">35%</i><i class="miss t" style="flex:14" title="Misses a mutant: 4.9%"></i></div><span class="hf-v dim">48%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass" style="flex:203" title="Pass: 71.5%">71%</i><i class="comp t" style="flex:24" title="Doesn&#x27;t compile: 8.5%">8%</i><i class="fire t" style="flex:49" title="Reports an error on the design: 17.3%">17%</i><i class="miss t" style="flex:8" title="Misses a mutant: 2.8%"></i></div><span class="hf-v">71%</span><span class="hf-d up">+23</span></div><div class="hf-grp"><b class="hf-name">CheckmateRTL-27B</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass" style="flex:102" title="Pass: 35.9%">36%</i><i class="comp t" style="flex:43" title="Doesn&#x27;t compile: 15.1%">15%</i><i class="fire" style="flex:103" title="Reports an error on the design: 36.3%">36%</i><i class="miss t" style="flex:36" title="Misses a mutant: 12.7%">13%</i></div><span class="hf-v dim">36%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass" style="flex:152" title="Pass: 53.5%">54%</i><i class="comp t" style="flex:32" title="Doesn&#x27;t compile: 11.3%">11%</i><i class="fire" style="flex:64" title="Reports an error on the design: 22.5%">23%</i><i class="miss t" style="flex:35" title="Misses a mutant: 12.3%">12%</i><i class="none t" style="flex:1" title="Not finished or banned construct: 0.4%"></i></div><span class="hf-v">54%</span><span class="hf-d up">+18</span></div><div class="hf-grp"><b class="hf-name">Qwen4-35B-A3B</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass" style="flex:101" title="Pass: 35.6%">36%</i><i class="comp" style="flex:67" title="Doesn&#x27;t compile: 23.6%">24%</i><i class="fire" style="flex:78" title="Reports an error on the design: 27.5%">27%</i><i class="miss t" style="flex:12" title="Misses a mutant: 4.2%"></i><i class="none t" style="flex:26" title="Not finished or banned construct: 9.2%">9%</i></div><span class="hf-v dim">36%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass" style="flex:141" title="Pass: 49.6%">50%</i><i class="comp" style="flex:53" title="Doesn&#x27;t compile: 18.7%">19%</i><i class="fire" style="flex:62" title="Reports an error on the design: 21.8%">22%</i><i class="miss t" style="flex:8" title="Misses a mutant: 2.8%"></i><i class="none t" style="flex:20" title="Not finished or banned construct: 7.0%">7%</i></div><span class="hf-v">50%</span><span class="hf-d up">+14</span></div><div class="hf-grp"><b class="hf-name">CheckmateRTL-9B</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass" style="flex:86" title="Pass: 30.3%">30%</i><i class="comp" style="flex:55" title="Doesn&#x27;t compile: 19.4%">19%</i><i class="fire" style="flex:98" title="Reports an error on the design: 34.5%">35%</i><i class="miss t" style="flex:44" title="Misses a mutant: 15.5%">15%</i><i class="none t" style="flex:1" title="Not finished or banned construct: 0.4%"></i></div><span class="hf-v dim">30%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass" style="flex:103" title="Pass: 36.3%">36%</i><i class="comp t" style="flex:46" title="Doesn&#x27;t compile: 16.2%">16%</i><i class="fire" style="flex:84" title="Reports an error on the design: 29.6%">30%</i><i class="miss t" style="flex:50" title="Misses a mutant: 17.6%">18%</i><i class="none t" style="flex:1" title="Not finished or banned construct: 0.4%"></i></div><span class="hf-v">36%</span><span class="hf-d up">+6</span></div><div class="hf-grp"><b class="hf-name">Qwen3.8-27B</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass" style="flex:32" title="Pass: 22.5%">23%</i><i class="comp" style="flex:65" title="Doesn&#x27;t compile: 45.8%">46%</i><i class="fire t" style="flex:21" title="Reports an error on the design: 14.8%">15%</i><i class="miss t" style="flex:1" title="Misses a mutant: 0.7%"></i><i class="none t" style="flex:23" title="Not finished or banned construct: 16.2%">16%</i></div><span class="hf-v dim">23%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass" style="flex:22" title="Pass: 31.0%">31%</i><i class="comp" style="flex:28" title="Doesn&#x27;t compile: 39.4%">39%</i><i class="fire t" style="flex:5" title="Reports an error on the design: 7.0%">7%</i><i class="none" style="flex:16" title="Not finished or banned construct: 22.5%">23%</i></div><span class="hf-v">31%</span><span class="hf-d up">+8</span></div><div class="hf-grp"><b class="hf-name">Qwen3.6-27B</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass" style="flex:37" title="Pass: 26.1%">26%</i><i class="comp" style="flex:60" title="Doesn&#x27;t compile: 42.3%">42%</i><i class="fire" style="flex:37" title="Reports an error on the design: 26.1%">26%</i><i class="miss t" style="flex:3" title="Misses a mutant: 2.1%"></i><i class="none t" style="flex:5" title="Not finished or banned construct: 3.5%"></i></div><span class="hf-v dim">26%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass" style="flex:34" title="Pass: 23.9%">24%</i><i class="comp" style="flex:66" title="Doesn&#x27;t compile: 46.5%">46%</i><i class="fire" style="flex:27" title="Reports an error on the design: 19.0%">19%</i><i class="miss t" style="flex:9" title="Misses a mutant: 6.3%"></i><i class="none t" style="flex:6" title="Not finished or banned construct: 4.2%"></i></div><span class="hf-v">24%</span><span class="hf-d dn">-2</span></div><div class="hf-grp"><b class="hf-name">Qwen3.5-9B</b><span class="hf-w">Original</span><div class="hf-bar"><i class="pass t" style="flex:4" title="Pass: 1.4%"></i><i class="comp" style="flex:261" title="Doesn&#x27;t compile: 91.9%">92%</i><i class="fire t" style="flex:10" title="Reports an error on the design: 3.5%"></i><i class="miss t" style="flex:4" title="Misses a mutant: 1.4%"></i><i class="none t" style="flex:5" title="Not finished or banned construct: 1.8%"></i></div><span class="hf-v dim">1%</span><span class="hf-d"></span><span class="hf-w">Fixed</span><div class="hf-bar"><i class="pass t" style="flex:6" title="Pass: 2.1%"></i><i class="comp" style="flex:265" title="Doesn&#x27;t compile: 93.3%">93%</i><i class="fire t" style="flex:8" title="Reports an error on the design: 2.8%"></i><i class="miss t" style="flex:2" title="Misses a mutant: 0.7%"></i><i class="none t" style="flex:3" title="Not finished or banned construct: 1.1%"></i></div><span class="hf-v">2%</span><span class="hf-d up">+1</span></div></div></div>
+  <figcaption><b>Figure 2</b>Results of each model on the original tasks and on the fixed tasks, by outcome (Verilator)</figcaption>
+</figure>
+
+<p>The five strongest models gain 23 to 33 percentage points. For them, a large part of what looked like the model's failure was the task's: on the original tasks, the eight models at the top fail most often by reporting an error on the official design, which is where a wrong design or an unclear prompt shows up, and on the fixed tasks that share falls for every one of them. Opus 5.5 is the Claude model that ran the audit, so the fixed prompts may suit it better than the others; GPT-6.3-Astra took no part and gains more. The three Qwen models at the bottom change by 8 points at most, and two of them hardly move, because more than half of their answers do not compile or never finish, and a clearer prompt cannot repair that. Faulty tasks hold back the strong models, while the weak ones hold themselves back.</p>
+      </section>
+      <section id="how-we-audited-blind-in-six-steps-with-a-proof" class="paper-section">
+        <h2>How we audited: blind, in six steps, with a proof</h2>
+<p>An audit that starts from the answers of strong models finds errors quickly, but it tilts the fixes toward those models. So we made ours blind: each step is a fresh Claude session that has no memory and sees no model answer, and the fixed prompts were final before any model answered them. The audit also does not rely on reading alone. It uses Lean, a language in which a computer checks a mathematical proof line by line: the prompt is first written down as a Lean model, and a later step proves that the design matches it.</p>
+<figure class="paper-figure hf wide">
+  <div class="hf-card" role="img" aria-label="Six steps in a row, each with one number: 1 read the prompt, 71 prompts written as Lean models; 2 compare with the design, 170 problems found and fixed; 3 read again, 2 fresh readers per task; 4 prove in Lean, 37 more problems that reading missed; 5 judge the mutants, 335 of 343 official mutants count and 166 new ones are added; 6 check the logs, 0 model answers seen by any step. Below, dots show what each step can see: steps 1 and 3 only the prompt; steps 2 and 4 the prompt, the design and the work of earlier steps; step 5 also the mutants; step 6, a script, the records of all steps; no step sees model answers."><div class="hf-leg hf-aleg"><span><i class="nd"></i>A fresh Claude session</span><span><i class="nd sq"></i>A script</span></div><div class="hf-steps"><div class="hf-st"><p class="hf-nd"><i>1</i></p><p class="hf-sname">Read the prompt</p><p class="hf-snum">71</p><p class="hf-note">prompts written as Lean models</p></div><div class="hf-st"><p class="hf-nd"><i>2</i></p><p class="hf-sname">Compare with the design</p><p class="hf-snum">170</p><p class="hf-note">problems found and fixed</p></div><div class="hf-st"><p class="hf-nd"><i>3</i></p><p class="hf-sname">Read again</p><p class="hf-snum">2</p><p class="hf-note">fresh readers per task</p></div><div class="hf-st"><p class="hf-nd"><i>4</i></p><p class="hf-sname">Prove in Lean</p><p class="hf-snum">+37</p><p class="hf-note">problems that reading missed</p></div><div class="hf-st"><p class="hf-nd"><i>5</i></p><p class="hf-sname">Judge the mutants</p><p class="hf-snum">335/343</p><p class="hf-note">official mutants count; 166 new ones added</p></div><div class="hf-st"><p class="hf-nd sq"><i>6</i></p><p class="hf-sname">Check the logs</p><p class="hf-snum">0</p><p class="hf-note">model answers seen by any step</p></div></div><div class="hf-mx"><span class="hf-mxh">What each step can see</span><span class="hf-mxn">1</span><span class="hf-mxn">2</span><span class="hf-mxn">3</span><span class="hf-mxn">4</span><span class="hf-mxn">5</span><span class="hf-mxn">6</span><span class="hf-mxl">Prompt</span><span class="hf-dot on"></span><span class="hf-dot on"></span><span class="hf-dot on"></span><span class="hf-dot on"></span><span class="hf-dot on"></span><span class="hf-dot"></span><span class="hf-mxl">Design</span><span class="hf-dot"></span><span class="hf-dot on"></span><span class="hf-dot"></span><span class="hf-dot on"></span><span class="hf-dot on"></span><span class="hf-dot"></span><span class="hf-mxl">Mutants</span><span class="hf-dot"></span><span class="hf-dot"></span><span class="hf-dot"></span><span class="hf-dot"></span><span class="hf-dot on"></span><span class="hf-dot"></span><span class="hf-mxl">Earlier steps&#x27; work</span><span class="hf-dot"></span><span class="hf-dot on"></span><span class="hf-dot"></span><span class="hf-dot on"></span><span class="hf-dot on"></span><span class="hf-dot on"></span><span class="hf-mxl bad">Model answers: no step sees them</span><span class="hf-dot bad"></span><span class="hf-dot bad"></span><span class="hf-dot bad"></span><span class="hf-dot bad"></span><span class="hf-dot bad"></span><span class="hf-dot bad"></span></div></div>
+  <figcaption><b>Figure 3</b>The six steps of the audit</figcaption>
+</figure>
+
+<p>Steps 1 to 3 read and compare, as a careful reviewer would. Step 4 is the proof step. It proves that the fixed design does what the fixed prompt says for every possible input, and it compares its Lean model of the design with the real design in simulation. Comparing prompt and design side by side found 170 problems, and the proof step found 37 more that reading had missed, 207 in all. We doubt that more careful reading would have caught most of them, so the proof was worth its cost: the whole audit came to $16.5 per task.</p>
+      </section>
+      <section id="most-problems-are-in-the-prompt-but-half-the-designs-had-to-change" class="paper-section">
+        <h2>Most problems are in the prompt, but half the designs had to change</h2>
+<figure class="paper-figure hf">
+  <div class="hf-card" role="img" aria-label="Shares of the 207 problems: the design is wrong 29%, the prompt leaves out a fact a check needs 26%, the prompt and the design disagree 16%, the prompt contradicts itself 12%, other errors in the prompt 11%, the given testbench is wrong 3%, ports, parameters or signal names differ 2%."><div class="hf-list"><span class="hf-l">The design is wrong</span><div class="hf-track flat"><i style="width:100.0%"></i></div><b>29%</b><span class="hf-l">The prompt leaves out a fact a check needs</span><div class="hf-track flat"><i style="width:90.0%"></i></div><b>26%</b><span class="hf-l">The prompt and the design disagree</span><div class="hf-track flat"><i style="width:56.7%"></i></div><b>16%</b><span class="hf-l">The prompt contradicts itself</span><div class="hf-track flat"><i style="width:41.7%"></i></div><b>12%</b><span class="hf-l">Other errors in the prompt</span><div class="hf-track flat"><i style="width:38.3%"></i></div><b>11%</b><span class="hf-l">The testbench given with the task is wrong</span><div class="hf-track flat"><i style="width:10.0%"></i></div><b>3%</b><span class="hf-l">Ports, parameters or signal names differ</span><div class="hf-track flat"><i style="width:8.3%"></i></div><b>2%</b></div></div>
+  <figcaption><b>Figure 4</b>The 207 problems, by kind, as shares</figcaption>
+</figure>
+
+<p>A missing detail is easy to forgive, since every specification leaves something out. A wrong design is worse, because even a better model cannot work around it. Figure 4 counts problems, not tasks: wrong designs are 29% of the 207 problems, but they are spread over 37 of the 71 tasks, so about half of the official designs had to change. The cipher in Figure 1 is one such case: the official design adds three numbers of up to 25 each in a register that is one bit too narrow, and one line fixes it.</p>
+<div class="diff">
+<p class="diff-head"><code>hill_cipher_0017</code><span>The design is wrong</span></p>
+<div class="diff-row del"><span>Official</span><code>logic [5:0] temp0, temp1, temp2;</code><em>6 bits hold at most 63, but the sum reaches 75</em></div>
+<div class="diff-row add"><span>Fixed</span><code>logic [6:0] temp0, temp1, temp2;</code><em>7 bits hold up to 127</em></div>
+</div>
+
+<p>The other common kinds look like this, one task each:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Task</th>
+<th>What we found</th>
+<th>What happens to a correct testbench</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The prompt leaves out a fact</td>
+<td><code>hill_<wbr>cipher_<wbr>0017</code></td>
+<td>Which 5-bit field of the input holds which letter is never said</td>
+<td>It has to guess, and fails if it guesses differently from the design</td>
+</tr>
+<tr>
+<td>Prompt and design disagree</td>
+<td><code>lfsr_<wbr>0069</code></td>
+<td>The prompt says the reset is active-low; the design resets when the signal is 1</td>
+<td>It follows the prompt and fails</td>
+</tr>
+<tr>
+<td>The prompt contradicts itself</td>
+<td><code>morse_<wbr>code_<wbr>0024</code></td>
+<td>The table writes a dot as 0 and a dash as 1, but the row for E, a single dot, gives 1</td>
+<td>Whichever row it trusts, it can fail</td>
+</tr>
+</tbody>
+</table></div>
+<p>The mutants have errors of their own, though fewer. A mutant should count only if it breaks something that the prompt states, in a situation that the prompt gives or asks to test. Of the 343 official mutants, 335 count and 8 (2%) fall short. One of the 8 behaves exactly like the correct design, so no testbench can tell the two apart, and nobody could pass that task.</p>
+<figure class="paper-figure hf">
+  <div class="hf-card" role="img" aria-label="Which mutants count. Official: 335 of 343 count; 5 behave like the design or do not compile, 2 change only what the prompt leaves open, 1 shows only on inputs nobody asks for. Our extra mutants, written before the audit: 715 of 791 count; 1 behaves like the design, 28 change only what the prompt leaves open, 47 show only on inputs nobody asks for."><div class="hf-mut"><div class="hf-mcol"><p class="hf-eye">Official mutants</p><p class="hf-note">They decide the pass rate</p><p class="hf-big"><b>335 of 343</b> count (98%)</p><div class="hf-track"><i style="width:97.7%"></i></div><p class="hf-eye hf-mno">Not counted · 8</p><div class="hf-mwhy"><b>5</b><span>behave like the design or do not compile</span><b>2</b><span>change only what the prompt leaves open</span><b>1</b><span>shows only on inputs nobody asks for</span></div></div><div class="hf-mcol"><p class="hf-eye">Our extra mutants</p><p class="hf-note">They test how much a pass covers</p><p class="hf-big"><b>715 of 791</b> count (90%)</p><div class="hf-track"><i style="width:90.4%"></i></div><p class="hf-eye hf-mno">Not counted · 76</p><div class="hf-mwhy"><b>1</b><span>behaves like the design</span><b>28</b><span>change only what the prompt leaves open</span><b>47</b><span>show only on inputs nobody asks for</span></div></div></div></div>
+  <figcaption><b>Figure 5</b>Which mutants count: the official ones and our extra ones</figcaption>
+</figure>
+
+<p>Figure 5 also covers 791 extra mutants that we had written before the audit. They do not enter any pass rate in this post. We keep the 715 that meet the same bar and use them to test how much a pass really covers.</p>
+      </section>
+      <section id="where-the-gain-comes-from" class="paper-section">
+        <h2>Where the gain comes from</h2>
+<p>Figure 2 changes two things at once: the tasks and the answers. To separate them, we first graded the 1,846 old answers of nine models again on the fixed designs and mutants, without rewriting any of them, and only then let the models answer the fixed prompts.</p>
+<figure class="paper-figure hf wide">
+  <div class="hf-card" role="img" aria-label="The 1,846 old answers of 9 models, by result on the original task and on the fixed task. Of 592 passes, 407 still pass, 170 pass but miss a mutant we added, 15 report an error on the fixed design. Of 484 that reported an error on the official design, 26 pass, 19 pass but miss an added mutant, 435 still report an error, 4 miss an official mutant. Of 117 that missed a mutant, 17 pass, 1 passes but misses an added mutant, 2 report an error, 97 still miss. Of 593 that did not compile, 580 still do not, 11 report an error, 2 miss a mutant. 58 not finished and 2 with a banned construct stay."><div class="hf-skw"><svg class="hf-sk" viewBox="0 0 1000 470" role="presentation"><path d="M248,34.0 C474.0,34.0 474.0,34.0 700,34.0 L700,108.5 C474.0,108.5 474.0,108.5 248,108.5 Z" fill="#3f9f74" opacity="0.22"><title>Pass → Pass: 407</title></path><path d="M248,108.5 C474.0,108.5 474.0,131.4 700,131.4 L700,162.5 C474.0,162.5 474.0,139.6 248,139.6 Z" fill="#3f9f74" opacity="0.5"><title>Pass → Pass, but misses a mutant we added: 170</title></path><path d="M248,139.6 C474.0,139.6 474.0,181.2 700,181.2 L700,183.9 C474.0,183.9 474.0,142.4 248,142.4 Z" fill="#3f9f74" opacity="0.5"><title>Pass → Reports an error on the design: 15</title></path><path d="M248,157.4 C474.0,157.4 474.0,108.5 700,108.5 L700,113.3 C474.0,113.3 474.0,162.2 248,162.2 Z" fill="#e0a23a" opacity="0.5"><title>Reports an error on the design → Pass: 26</title></path><path d="M248,162.2 C474.0,162.2 474.0,162.5 700,162.5 L700,166.0 C474.0,166.0 474.0,165.6 248,165.6 Z" fill="#e0a23a" opacity="0.5"><title>Reports an error on the design → Pass, but misses a mutant we added: 19</title></path><path d="M248,165.6 C474.0,165.6 474.0,183.9 700,183.9 L700,263.6 C474.0,263.6 474.0,245.3 248,245.3 Z" fill="#e0a23a" opacity="0.22"><title>Reports an error on the design → Reports an error on the design: 435</title></path><path d="M248,245.3 C474.0,245.3 474.0,281.0 700,281.0 L700,282.6 C474.0,282.6 474.0,246.9 248,246.9 Z" fill="#e0a23a" opacity="0.5"><title>Reports an error on the design → Misses an official mutant: 4</title></path><path d="M248,261.0 C474.0,261.0 474.0,113.3 700,113.3 L700,116.4 C474.0,116.4 474.0,264.1 248,264.1 Z" fill="#7a69cc" opacity="0.5"><title>Misses a mutant → Pass: 17</title></path><path d="M248,264.1 C474.0,264.1 474.0,166.0 700,166.0 L700,167.6 C474.0,167.6 474.0,265.7 248,265.7 Z" fill="#7a69cc" opacity="0.5"><title>Misses a mutant → Pass, but misses a mutant we added: 1</title></path><path d="M248,264.3 C474.0,264.3 474.0,263.6 700,263.6 L700,265.2 C474.0,265.2 474.0,265.9 248,265.9 Z" fill="#7a69cc" opacity="0.5"><title>Misses a mutant → Reports an error on the design: 2</title></path><path d="M248,264.7 C474.0,264.7 474.0,281.7 700,281.7 L700,299.5 C474.0,299.5 474.0,282.4 248,282.4 Z" fill="#7a69cc" opacity="0.5"><title>Misses a mutant → Misses an official mutant: 97</title></path><path d="M248,297.4 C474.0,297.4 474.0,263.9 700,263.9 L700,266.0 C474.0,266.0 474.0,299.5 248,299.5 Z" fill="#d5604d" opacity="0.5"><title>Doesn&#x27;t compile → Reports an error on the design: 11</title></path><path d="M248,299.5 C474.0,299.5 474.0,299.5 700,299.5 L700,301.1 C474.0,301.1 474.0,301.1 248,301.1 Z" fill="#d5604d" opacity="0.5"><title>Doesn&#x27;t compile → Misses an official mutant: 2</title></path><path d="M248,299.8 C474.0,299.8 474.0,314.8 700,314.8 L700,421.0 C474.0,421.0 474.0,406.0 248,406.0 Z" fill="#d5604d" opacity="0.22"><title>Doesn&#x27;t compile → Doesn&#x27;t compile: 580</title></path><path d="M248,421.0 C474.0,421.0 474.0,436.0 700,436.0 L700,446.6 C474.0,446.6 474.0,431.6 248,431.6 Z" fill="#aab1c0" opacity="0.22"><title>Not finished → Not finished: 58</title></path><path d="M248,446.6 C474.0,446.6 474.0,461.6 700,461.6 L700,463.2 C474.0,463.2 474.0,448.2 248,448.2 Z" fill="#aab1c0" opacity="0.22"><title>Banned construct → Banned construct: 2</title></path><text class="ln" x="474.0" y="364.4" text-anchor="middle">580</text><text class="ln" x="474.0" y="218.6" text-anchor="middle">435</text><text class="ln" x="474.0" y="75.3" text-anchor="middle">407</text><text class="ln" x="474.0" y="139.5" text-anchor="middle">170</text><text class="ln" x="474.0" y="286.1" text-anchor="middle">97</text><rect x="382.9" y="420.7" width="23.4" height="17" rx="3" fill="#fff" stroke="#aab1c0" stroke-width="1.2"/><text class="ln" x="394.6" y="433.2" text-anchor="middle">58</text><rect x="382.9" y="141.9" width="23.4" height="17" rx="3" fill="#fff" stroke="#e0a23a" stroke-width="1.2"/><text class="ln" x="394.6" y="154.4" text-anchor="middle">26</text><rect x="541.7" y="155.7" width="23.4" height="17" rx="3" fill="#fff" stroke="#e0a23a" stroke-width="1.2"/><text class="ln" x="553.4" y="168.2" text-anchor="middle">19</text><rect x="382.9" y="225.8" width="23.4" height="17" rx="3" fill="#fff" stroke="#7a69cc" stroke-width="1.2"/><text class="ln" x="394.6" y="238.3" text-anchor="middle">17</text><rect x="339.0" y="136.1" width="23.4" height="17" rx="3" fill="#fff" stroke="#3f9f74" stroke-width="1.2"/><text class="ln" x="350.7" y="148.6" text-anchor="middle">15</text><rect x="382.9" y="283.5" width="23.4" height="17" rx="3" fill="#fff" stroke="#d5604d" stroke-width="1.2"/><text class="ln" x="394.6" y="296.0" text-anchor="middle">11</text><rect x="545.3" y="266.4" width="16.2" height="17" rx="3" fill="#fff" stroke="#e0a23a" stroke-width="1.2"/><text class="ln" x="553.4" y="278.9" text-anchor="middle">4</text><rect x="386.5" y="256.5" width="16.2" height="17" rx="3" fill="#fff" stroke="#7a69cc" stroke-width="1.2"/><text class="ln" x="394.6" y="269.0" text-anchor="middle">2</text><rect x="545.3" y="291.8" width="16.2" height="17" rx="3" fill="#fff" stroke="#d5604d" stroke-width="1.2"/><text class="ln" x="553.4" y="304.3" text-anchor="middle">2</text><rect x="386.5" y="441.8" width="16.2" height="17" rx="3" fill="#fff" stroke="#aab1c0" stroke-width="1.2"/><text class="ln" x="394.6" y="454.3" text-anchor="middle">2</text><rect x="545.3" y="177.1" width="16.2" height="17" rx="3" fill="#fff" stroke="#7a69cc" stroke-width="1.2"/><text class="ln" x="553.4" y="189.6" text-anchor="middle">1</text><rect x="236" y="34.0" width="12" height="108.4" rx="1.5" fill="#3f9f74"/><text x="226" y="92.7" text-anchor="end">Pass <tspan class="n">592</tspan></text><rect x="236" y="157.4" width="12" height="88.6" rx="1.5" fill="#e0a23a"/><text x="226" y="206.2" text-anchor="end">Reports an error on the design <tspan class="n">484</tspan></text><rect x="236" y="261.0" width="12" height="21.4" rx="1.5" fill="#7a69cc"/><text x="226" y="276.2" text-anchor="end">Misses a mutant <tspan class="n">117</tspan></text><rect x="236" y="297.4" width="12" height="108.6" rx="1.5" fill="#d5604d"/><text x="226" y="356.2" text-anchor="end">Doesn&#x27;t compile <tspan class="n">593</tspan></text><rect x="236" y="421.0" width="12" height="10.6" rx="1.5" fill="#aab1c0"/><text x="226" y="430.8" text-anchor="end">Not finished <tspan class="n">58</tspan></text><rect x="236" y="446.6" width="12" height="1.6" rx="1.5" fill="#aab1c0"/><text x="226" y="451.9" text-anchor="end">Banned construct <tspan class="n">2</tspan></text><rect x="700" y="34.0" width="12" height="82.4" rx="1.5" fill="#3f9f74"/><text x="722" y="79.7" text-anchor="start">Pass <tspan class="n">450</tspan></text><rect x="700" y="131.4" width="12" height="34.8" rx="1.5" fill="#9ccfb6"/><text x="722" y="153.3" text-anchor="start">Pass, but misses a mutant we added <tspan class="n">190</tspan></text><rect x="700" y="181.2" width="12" height="84.8" rx="1.5" fill="#e0a23a"/><text x="722" y="228.1" text-anchor="start">Reports an error on the design <tspan class="n">463</tspan></text><rect x="700" y="281.0" width="12" height="18.9" rx="1.5" fill="#7a69cc"/><text x="722" y="294.9" text-anchor="start">Misses an official mutant <tspan class="n">103</tspan></text><rect x="700" y="314.8" width="12" height="106.2" rx="1.5" fill="#d5604d"/><text x="722" y="372.4" text-anchor="start">Doesn&#x27;t compile <tspan class="n">580</tspan></text><rect x="700" y="436.0" width="12" height="10.6" rx="1.5" fill="#aab1c0"/><text x="722" y="445.8" text-anchor="start">Not finished <tspan class="n">58</tspan></text><rect x="700" y="461.6" width="12" height="1.6" rx="1.5" fill="#aab1c0"/><text x="722" y="466.9" text-anchor="start">Banned construct <tspan class="n">2</tspan></text><text class="eye" x="248" y="14" text-anchor="end">ON THE ORIGINAL TASK</text><text class="eye" x="700" y="14">ON THE FIXED TASK</text></svg></div></div>
+  <figcaption><b>Figure 6</b>What each old answer got on the original task, and what it gets on the fixed one (Verilator)</figcaption>
+</figure>
+
+<p>On the fixed tasks, 63 answers that had been failed unfairly now pass, and 45 of them had reported an error on a design that turned out to need a fix. Fixing the designs and mutants alone adds 3 points to the pass rate on average, and fixing the prompts adds 11 more. The average covers nine of the eleven models, since the old answers of DeepSeek and Kimi were not graded again. The prompts matter most: with new answers, the pass rate rises by 14 points on the 51 tasks whose prompt changed, but only by 2 points on the 20 whose prompt stayed the same.</p>
+<p>More grades move the other way, however. Of the 592 old answers that had passed, 170 (29%) miss at least one of the extra mutants that count in Figure 5. With new answers to the fixed prompts the share is 31% (250 of 795), because clearer prompts do not make a testbench more thorough. We see this as the more serious problem: an unfair failure will eventually make someone look into the task, while nobody looks into a pass.</p>
+      </section>
+      <section id="the-official-simulator-adds-failures-of-its-own" class="paper-section">
+        <h2>The official simulator adds failures of its own</h2>
+<p>CVDP officially grades cid013 with Xcelium, a commercial simulator. When we first graded with it, more than half of GPT-6.3-Astra's testbenches did not compile, mostly because of one rule: if a testbench sets a <code>timescale</code>, the time unit of the simulation, and the design does not, Xcelium stops with an error, while the open-source simulators iverilog and Verilator accept it.</p>
+<figure class="paper-figure hf">
+  <div class="hf-card" role="img" aria-label="Share of answers that do not compile in Xcelium, Verilator and iverilog: Opus 5.5 20%, 4%, 15%; GPT-6.3-Astra 55%, 6%, 4%; Qwen4-35B-A3B 46%, 24%, 39%; Qwen3.8-27B 42%, 37%, 35%. In Xcelium, 17, 52, 19 and 8 points come only from the timescale rule."><div class="hf-res2"><div class="hf-leg"><span><i class="ts"></i>Only the timescale rule</span><span><i class="comp"></i>Any other compile error</span></div><div class="hf-headrow x"><span></span><span></span><span></span><span>Don't compile</span></div><div class="hf-grp x"><b class="hf-name">Opus 5.5</b><span class="hf-w">Xcelium</span><div class="hf-track flat seg"><i class="ts t" style="width:16.9%">17%</i><i class="comp t" style="width:2.8%"></i></div><span class="hf-v">20%</span><span class="hf-w">Verilator</span><div class="hf-track flat seg"><i class="comp t" style="width:4.2%"></i></div><span class="hf-v">4%</span><span class="hf-w">iverilog</span><div class="hf-track flat seg"><i class="comp t" style="width:15.5%">15%</i></div><span class="hf-v">15%</span></div><div class="hf-grp x"><b class="hf-name">GPT-6.3-Astra</b><span class="hf-w">Xcelium</span><div class="hf-track flat seg"><i class="ts" style="width:52.1%">52%</i><i class="comp t" style="width:2.8%"></i></div><span class="hf-v">55%</span><span class="hf-w">Verilator</span><div class="hf-track flat seg"><i class="comp t" style="width:5.6%"></i></div><span class="hf-v">6%</span><span class="hf-w">iverilog</span><div class="hf-track flat seg"><i class="comp t" style="width:4.2%"></i></div><span class="hf-v">4%</span></div><div class="hf-grp x"><b class="hf-name">Qwen4-35B-A3B</b><span class="hf-w">Xcelium</span><div class="hf-track flat seg"><i class="ts" style="width:19.0%">19%</i><i class="comp" style="width:27.5%">27%</i></div><span class="hf-v">46%</span><span class="hf-w">Verilator</span><div class="hf-track flat seg"><i class="comp" style="width:23.6%">24%</i></div><span class="hf-v">24%</span><span class="hf-w">iverilog</span><div class="hf-track flat seg"><i class="comp" style="width:39.1%">39%</i></div><span class="hf-v">39%</span></div><div class="hf-grp x"><b class="hf-name">Qwen3.8-27B</b><span class="hf-w">Xcelium</span><div class="hf-track flat seg"><i class="ts t" style="width:8.5%">8%</i><i class="comp" style="width:33.8%">34%</i></div><span class="hf-v">42%</span><span class="hf-w">Verilator</span><div class="hf-track flat seg"><i class="comp" style="width:36.6%">37%</i></div><span class="hf-v">37%</span><span class="hf-w">iverilog</span><div class="hf-track flat seg"><i class="comp" style="width:34.5%">35%</i></div><span class="hf-v">35%</span></div><p class="hf-note" style="margin-top:0.9rem">These are an earlier set of answers to the same original prompts, the only set graded in all three simulators, so the Verilator shares differ a little from Figure 2.</p></div></div>
+  <figcaption><b>Figure 7</b>Share of answers that do not compile in Xcelium, Verilator and iverilog (original tasks)</figcaption>
+</figure>
+
+<p>This rule explains nearly all of the Xcelium compile failures of Opus and Astra, but less than half of those of the two Qwen models, whose code mostly has errors of its own. Every other number in this post comes from Verilator, so this rule does not affect it.</p>
+      </section>
+      <section id="if-you-use-cid013" class="paper-section">
+        <h2>If you use cid013</h2>
+<p>We still think cid013 is worth using, because asking a model to catch planted bugs is a good way to test verification, and most of what we found is small enough to fix. If you use it, we suggest three things:</p>
+<ul>
+<li><strong>Look at the task before you blame the model.</strong> When a testbench reports an error on the official design, the cause may be in the design or the prompt.</li>
+<li><strong>Do not read a pass as a complete testbench.</strong> The official mutants test only part of what the prompt asks for.</li>
+<li><strong>Say which simulator and which version of the tasks you used.</strong> The same answer can pass in one and fail in the other.</li>
+</ul>
+<p>This audit follows the ChipAgents study named above, which checked tasks where a model writes the design; here the model writes the testbench, so the mutants had to be audited too. <a href="https://arxiv.org/abs/2612.29579">CVDP-Verified</a> checks the grading scripts of CVDP, not the prompts, designs or mutants. <a href="https://arxiv.org/abs/2612.32439">AssertALL</a> uses a similar Lean proof to show that a set of assertions, the checks written into a design, is complete.</p>
+<aside class="next">
+<p class="next-eye">Coming at the end of January 2027</p>
+<p>The full method, the per-task results and the limits of this audit will be in a paper on arXiv, and the fixed tasks and the code will be on GitHub.</p>
+<p><a class="next-link" href="https://github.com/silicon-evol">Follow Silicon-Evol on GitHub <span aria-hidden="true">→</span></a></p>
+</aside>
+      </section>
+    </article>
+  </main>
+</body>
+</html>
